@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="日本語の文字コード互換性、バイト数、使用できない文字をブラウザで確認します。">
+  <title>ja-char-check | 日本語文字コード検査</title>
+  <link rel="stylesheet" href="./demo.css">
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <nav class="site-header" aria-label="ページ内の案内">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">ja-char-check</a>
+      <ul class="nav-links">
+        <li><a href="#demo">デモ</a></li>
+        <li><a href="#install">インストール</a></li>
+        <li><a href="#api">API</a></li>
+        <li><a href="#cdn">CDN</a></li>
+        <li><a href="#related">関連ライブラリ</a></li>
+        <li><a href="https://github.com/fusaihanabi/ja-char-check">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+  <header id="top" class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <h1>日本語の文字コードと<br class="hero-break">バイト数を検査</h1>
+        <p>フォームの保存やCSV出力前に、Shift_JIS・CP932などの文字コードで使える文字とバイト数を確認できる、依存ゼロのTypeScriptライブラリです。</p>
+        <div class="hero-actions">
+          <a class="action action-primary" href="#demo">デモを試す</a>
+          <a class="action" href="#install">インストール</a>
+        </div>
+      </div>
+      <pre class="code-block" tabindex="0" aria-label="ja-char-check の使用例"><code>import {
+  isEncodable,
+  getByteLength,
+} from "ja-char-check"
+
+isEncodable("髙橋", "shift_jis") // false
+isEncodable("髙橋", "cp932")     // true
+getByteLength("A髙橋", "cp932")  // 5</code></pre>
+    </div>
+  </header>
+  <main class="wrap">
+    <section id="demo" class="page-section" aria-labelledby="demo-title">
+      <h2 id="demo-title" class="section-title">文字コード検査デモ</h2>
+
+      <div class="workspace">
+        <section class="panel" aria-labelledby="input-title">
+          <h3 id="input-title">入力</h3>
+          <form id="input-form">
+            <label for="input">検査する文字列</label>
+            <textarea id="input" rows="5" spellcheck="false" autocomplete="off" aria-describedby="input-note">髙橋・﨑田・𠮷野
+① Ⅰ 〜 ～ ¥ \ ｶﾞ</textarea>
+            <p id="input-note" class="note">入力はブラウザ内で処理されます。</p>
+            <div class="samples" role="group" aria-label="入力例">
+              <button type="button" data-sample="legacy">機種依存文字</button>
+              <button type="button" data-sample="unicode">結合文字・絵文字</button>
+              <button type="button" data-sample="limits">バイト境界</button>
+            </div>
+
+            <div class="fields">
+              <div>
+                <label for="encoding">文字コード・文字集合</label>
+                <select id="encoding">
+                  <option value="cp932">Windows-31J / CP932</option>
+                  <option value="shift_jis">Shift_JIS</option>
+                  <option value="utf-8">UTF-8</option>
+                  <option value="jis-x-0208">JIS X 0208</option>
+                  <option value="unicode">Unicode</option>
+                </select>
+              </div>
+              <div>
+                <label for="max-bytes">バイト上限</label>
+                <input id="max-bytes" type="number" min="0" step="1" value="16" inputmode="numeric">
+              </div>
+            </div>
+            <details>
+              <summary>検査条件</summary>
+              <label for="allowed">許可する文字（任意）</label>
+              <input type="text" id="allowed" spellcheck="false" aria-describedby="allowed-note">
+              <p id="allowed-note" class="note">許可する文字を続けて入力します。空欄の場合はすべての文字を許可します。</p>
+              <label class="checkbox"><input type="checkbox" id="reject-control"> 制御文字をエラーにする</label>
+              <label class="checkbox"><input type="checkbox" id="code-point-boundary"> コードポイント境界で切り詰める</label>
+            </details>
+          </form>
+        </section>
+
+        <section class="panel summary-panel" aria-labelledby="summary-title">
+          <h3 id="summary-title">検査結果</h3>
+          <p id="status" class="status" role="status"></p>
+          <dl class="metrics">
+            <div><dt>コードポイント</dt><dd id="points">—</dd></div>
+            <div><dt>UTF-16コードユニット</dt><dd id="units">—</dd></div>
+            <div><dt>書記素クラスタ</dt><dd id="graphemes">—</dd></div>
+            <div><dt>バイト数</dt><dd id="bytes">—</dd></div>
+          </dl>
+          <label for="prefix">上限内の文字列</label>
+          <textarea id="prefix" rows="3" readonly aria-describedby="prefix-note"></textarea>
+          <p id="prefix-note" class="note"></p>
+        </section>
+      </div>
+
+      <section class="panel findings" aria-labelledby="findings-title">
+        <h3 id="findings-title">文字ごとの診断</h3>
+        <p class="note">位置は0始まりです。候補を選んだ箇所だけ入力欄に反映されます。</p>
+        <p id="empty-findings" hidden>報告する文字はありません。</p>
+        <div id="table-region" class="table-region" role="region" aria-label="文字ごとの診断一覧" tabindex="0">
+          <table role="table">
+            <thead role="rowgroup"><tr role="row"><th scope="col">文字</th><th scope="col">コードポイント</th><th scope="col">UTF-16</th><th scope="col">コードポイント位置</th><th scope="col">診断</th><th scope="col">置換候補</th></tr></thead>
+            <tbody id="findings-body" role="rowgroup"></tbody>
+          </table>
+        </div>
+      </section>
+      <noscript>このデモの検査にはJavaScriptが必要です。</noscript>
+    </section>
+
+    <section id="install" class="page-section docs-section" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title" class="section-title">インストール</h2>
+        <p>npm公開後にインストールできます。TypeScriptの型定義を同梱したESMです。</p>
+        <p>公開前は、リポジトリで <code>npm ci</code>、<code>npm run build</code>、<code>npm pack</code> を実行し、生成された <code>.tgz</code> を利用側にインストールできます。</p>
+      </div>
+      <div class="snippet">
+        <pre class="code-block" tabindex="0" aria-label="npmインストールコマンド"><code id="npm-command">npm install ja-char-check</code></pre>
+        <button type="button" data-copy="npm-command" aria-label="npmインストールコマンドをコピー" hidden>コピー</button>
+      </div>
+    </section>
+
+    <section id="api" class="page-section docs-section" aria-labelledby="api-title">
+      <div>
+        <h2 id="api-title" class="section-title">API</h2>
+        <p>文字コードに収まるかを調べ、必要に応じて問題の位置と理由を取得できます。</p>
+        <ul class="resource-links">
+          <li><a href="./api.md">APIリファレンス（Markdown）</a></li>
+          <li><a href="./mappings.md">文字コードとマッピング（Markdown）</a></li>
+        </ul>
+      </div>
+      <dl class="panel api-list">
+        <div><dt><code>isEncodable</code> / <code>findUnsupportedChars</code></dt><dd>往復変換できるかを判定し、未対応文字の位置を取得</dd></div>
+        <div><dt><code>checkCharacters</code> / <code>classifyCharacter</code></dt><dd>制御文字・拡張文字などを分類し、許可文字を検査</dd></div>
+        <div><dt><code>getCharacterCounts</code> / <code>countGraphemeClusters</code></dt><dd>コードポイント数、UTF-16コードユニット数、書記素クラスタ数を取得</dd></div>
+        <div><dt><code>getByteLength</code> / <code>truncateByBytes</code></dt><dd>バイト数を測り、上限内の文字列を取得</dd></div>
+        <div><dt><code>suggestReplacements</code> / <code>applyReplacements</code></dt><dd>置換候補の根拠を取得し、承認した候補を適用</dd></div>
+      </dl>
+    </section>
+
+    <section id="cdn" class="page-section docs-section" aria-labelledby="cdn-title">
+      <div>
+        <h2 id="cdn-title" class="section-title">CDN</h2>
+        <p>npm公開後は、unpkgやjsDelivrからブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
+        <div class="snippet">
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js</code></pre>
+          <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
+        </div>
+      </div>
+      <div class="snippet">
+        <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.1.0/dist/index.js"
+
+  console.log(isEncodable("髙橋", "cp932")) // true
+&lt;/script&gt;</code></pre>
+        <button type="button" data-copy="cdn-example" aria-label="CDNのHTML例をコピー" hidden>コピー</button>
+      </div>
+    </section>
+
+    <section id="related" class="page-section" aria-labelledby="related-title">
+      <h2 id="related-title" class="section-title">関連ライブラリ</h2>
+      <p class="section-description">日本語フォームの入力を整え、項目の形式を検証したあと、保存・CSV出力前の文字コード検査に ja-char-check を使えます。</p>
+      <ul class="related-grid">
+        <li class="panel related-card">
+          <h3>normalize-ja-input</h3>
+          <p>全角・半角、スペース、ハイフンなどの表記ゆれを正規化。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/normalize-ja-input" aria-label="normalize-ja-input のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/normalize-ja-input/" aria-label="normalize-ja-input のライブデモ">ライブデモ</a></div>
+        </li>
+        <li class="panel related-card">
+          <h3>ja-form-validators</h3>
+          <p>郵便番号・電話番号・フリガナなど、フォームの項目を検証。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/ja-form-validators" aria-label="ja-form-validators のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/ja-form-validators/" aria-label="ja-form-validators のライブデモ">ライブデモ</a></div>
+        </li>
+        <li class="panel related-card">
+          <h3>tiny-ja-date</h3>
+          <p>日本語の日付表示、相対日付、営業日計算。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/tiny-ja-date" aria-label="tiny-ja-date のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/tiny-ja-date/" aria-label="tiny-ja-date のライブデモ">ライブデモ</a></div>
+        </li>
+      </ul>
+      <h3 class="related-subtitle">開発中の関連プロジェクト</h3>
+      <ul class="related-grid related-development">
+        <li class="panel related-card"><h4>ja-ime-utils</h4><p>IMEの変換確定とフォーム送信を区別し、確定入力を処理。</p></li>
+        <li class="panel related-card"><h4>ja-input-mask</h4><p>IMEを考慮し、郵便番号・電話番号・日付などを入力欄で整形。</p></li>
+        <li class="panel related-card"><h4>tiny-ja-money</h4><p>円額の読み取り、表示、税額や按分の計算。</p></li>
+        <li class="panel related-card"><h4>ja-zengin-utils</h4><p>全銀カナを検証し、総合振込の120バイト固定長ファイルを生成・解析。</p></li>
+      </ul>
+    </section>
+  </main>
+  <p id="copy-status" class="copy-status" role="status"></p>
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-licenses">
+        <a href="./legal/mit.txt">MIT Licensed.</a>
+        <a href="./legal/unicode.txt">Unicode License v3</a>
+        <a href="https://www.unicode.org/Public/MAPPINGS/">マッピング出典</a>
+      </div>
+      <a href="https://dl.fusai-hanabi.com/">dl.fusai-hanabi.com</a>
+      <span lang="en">Built for small Japanese character checks.</span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,96 @@
+# APIリファレンス
+
+[README](../README.md) · [English README](../README.en.md) · [判定プロファイル](mappings.md)
+
+## 型と位置
+
+```ts
+type ByteEncoding = "utf-8" | "shift_jis" | "cp932" | "windows-31j"
+type CharacterEncoding = ByteEncoding | "unicode" | "jis-x-0208"
+type EncodingFailureReason = "invalid_surrogate" | "unsupported_character" | "non_round_trip"
+
+interface CharacterPosition {
+  character: string
+  codePoint: number
+  utf16Index: number
+  codePointIndex: number
+}
+```
+
+どちらの位置も0始まりです。`utf16Index` はJavaScriptの `slice` で使える位置で、補助平面の文字で2進みます。`codePointIndex` は `for...of` と同じ単位で1進みます。孤立サロゲートは位置報告上1単位を占め、`codePoint` にはそのコードユニット値が入ります。
+
+## 文字コードと文字集合
+
+| API | 戻り値と動作 |
+| --- | --- |
+| `isEncodable(value, encoding)` | 入力全体が指定プロファイルで往復可能か、または指定文字集合に属するかを返す。 |
+| `findUnsupportedChars(value, encoding)` | 失敗した出現箇所の `EncodingIssue[]` を入力順に返す。同じ文字の複数出現も個別に返す。 |
+| `checkCharacters(value, options?)` | `CheckCharactersResult` を返す。既定の `encoding` は `unicode`。 |
+| `classifyCharacter(character)` | `CharacterClassification` を返す。1コードポイントまたは孤立サロゲート1個を受け付け、空文字列や複数コードポイントには `RangeError` が発生する。 |
+
+`EncodingIssue` は `CharacterPosition` に `reason`、`encoding`、`severity: "error"` を加えた型です。`invalid_surrogate` は孤立サロゲート、`unsupported_character` は対応がない文字、`non_round_trip` はMicrosoftの表で変換先から元のコードポイントに戻らない文字を示します。未知の文字コード識別子には `RangeError` が発生します。空文字列はすべてのプロファイルで有効です。
+
+`checkCharacters` の `encodable` は文字コード判定を表します。`ok` は `issues` に `severity: "error"` が一つもない場合に真となります。`issues` は出現順で、同じ位置では文字コードの問題、カスタム文字集合の問題、カテゴリの順です。
+
+| オプション | 動作 |
+| --- | --- |
+| `allowedCharacters` | 許可文字を並べた文字列、`ReadonlySet<string>`、または `CharacterPosition` を受け取る述語。コードポイントごとに照合し、不一致は `disallowed_character` になる。空集合を指定すると空入力だけが許可される。孤立サロゲートは `invalid_surrogate` となり、述語は呼ばれない。 |
+| `reportCategories` | 警告として報告するカテゴリ。省略時は全カテゴリで、空配列で警告を抑制できる。 |
+| `rejectCategories` | 指定したカテゴリをエラーとして報告する。`reportCategories` の指定にかかわらずエラーが優先される。 |
+
+### カテゴリと拡張領域
+
+| カテゴリ | 判定条件 |
+| --- | --- |
+| `control` | Unicode一般カテゴリ `Cc`。改行、タブ、DEL、C1を含む。 |
+| `invisible` | `Cf`、`Default_Ignorable_Code_Point`、U+2028、U+2029。 |
+| `variation_selector` | Unicode二値プロパティ `Variation_Selector`。補助平面とモンゴル文字のセレクタを含む。 |
+| `combining_mark` | Unicode一般カテゴリ `M`。結合濁点や異体字セレクタが該当し、単独で判定される。 |
+| `halfwidth_kana` | U+FF61〜U+FF9F。半角カナ、濁点・半濁点と半角約物を含む。 |
+| `private_use` | Unicode一般カテゴリ `Co`。CP932のユーザー定義領域はこの分類で検出できる。 |
+| `compatibility_ideograph` | UnicodeのCJK互換漢字またはCJK互換漢字補助ブロック内の割り当て済み文字。 |
+| `vendor_extension` | CP932の優先Unicode→バイト割り当てがNEC特殊、NEC選定IBM、IBM拡張、またはMicrosoft単バイト拡張に属し、往復可能な文字。 |
+
+`classifyCharacter` の `categories` は複数該当します。`cp932Extensions` は、CP932で往復可能な文字について、重複割り当ても含めてデコード表で確認できる拡張領域を列挙します。値は `nec_special`、`nec_selected_ibm`、`ibm`、`user_defined`、`microsoft_single_byte` です。分類の警告・エラーにも `cp932Extensions` が入ります。Unicodeプロパティ判定は実行環境のUnicodeデータを使います。
+
+```ts
+import { checkCharacters } from "ja-char-check"
+
+checkCharacters("受付1", { allowedCharacters: "受付0123456789" }).ok // true
+checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategories: ["control"] }).ok // false
+```
+
+## 文字数・バイト数
+
+| API | 戻り値と動作 |
+| --- | --- |
+| `getCharacterCounts(value)` | `{ codePointCount, utf16CodeUnitCount }`。孤立サロゲートをJavaScriptの文字列イテレーターと同じく1単位として数える。 |
+| `countGraphemeClusters(value)` | `Intl.Segmenter` による書記素クラスタ数。結合濁点やZWJで連結した絵文字は1クラスタになり得る。 |
+| `getByteLength(value, encoding)` | `ByteEncoding` でのバイト数。BOMや終端の追加分は含めない。 |
+| `truncateByBytes(value, maxBytes, encoding, options?)` | 上限内に収まる最長の接頭辞。`maxBytes` は0以上の安全な整数。`boundary: "grapheme"` が既定で、`"code-point"` を指定するとコードポイント境界で切り詰める。 |
+
+バイト系APIは入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。`unicode` と `jis-x-0208` は所属判定用のため、バイト系APIへの指定は `RangeError` になります。書記素クラスタの分割には実行環境の `Intl.Segmenter` が必要です。上限内で入力全体を返せる場合や、空の接頭辞を返す場合、切り詰めに書記素分割は発生しません。
+
+```ts
+import { CharacterEncodingError, getByteLength, truncateByBytes } from "ja-char-check"
+
+truncateByBytes("Aか\u3099", 4, "utf-8") // "A"
+truncateByBytes("Aか\u3099", 4, "utf-8", { boundary: "code-point" }) // "Aか"
+
+try {
+  getByteLength("A𠮷", "cp932")
+} catch (error) {
+  if (error instanceof CharacterEncodingError) console.log(error.issue.utf16Index) // 1
+}
+```
+
+## 置換支援
+
+`suggestReplacements(value, { encoding })` は候補のある変換不可箇所の `ReplacementSuggestion[]` を返します。各要素は `EncodingIssue` と `candidates` を持ちます。各候補の `replacement` は対象プロファイルで表現できます。
+
+| `kind` | `basis` | 根拠 |
+| --- | --- | --- |
+| `legacy_mapping_variant` | `shared_legacy_code` | Shift_JISとCP932で同じバイト位置に割り当てられた異なる文字。`legacyCode` がその位置を示す。 |
+| `unicode_compatibility` | `unicode_nfkc` | 丸数字、ローマ数字のNFKC互換分解、または円記号の全角・半角の組。例では `①` から `1`、`Ⅻ` から `XII`。 |
+
+`applyReplacements(value, { encoding }, approve)` は各出現箇所の候補を `approve` に渡します。コールバックはその出現箇所で承認した候補の文字列を返します。`undefined` は元の文字をそのまま使います。候補外の値には `RangeError`、コールバック省略には `TypeError` が発生します。位置は元入力上の値です。候補を持たない文字や未承認の文字は保持されるため、変換先への出力可否は置換後に `isEncodable` などで確認できます。

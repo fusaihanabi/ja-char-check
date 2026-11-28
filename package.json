@@ -1,0 +1,45 @@
+{
+  "name": "ja-char-check",
+  "version": "0.1.0",
+  "description": "Tiny TypeScript utilities for Japanese character checks and legacy encoding byte limits.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "LICENSE-Unicode.txt",
+    "docs/api.md",
+    "docs/mappings.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:demo": "npm run build && node scripts/build-demo.mjs",
+    "check:demo": "npm run build && node scripts/build-demo.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:package": "npm run build && node scripts/check-package.mjs",
+    "generate:mappings": "node scripts/generate-mappings.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run check:package"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fusaihanabi/ja-char-check.git"
+  },
+  "keywords": ["japanese", "shift-jis", "cp932", "jis-x-0208", "utf-8", "validation", "typescript"],
+  "license": "MIT AND Unicode-3.0",
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.6"
+  }
+}

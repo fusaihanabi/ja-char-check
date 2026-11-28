@@ -1,0 +1,94 @@
+# ja-char-check
+
+[English](README.en.md) · [API](docs/api.md) · [デモと開発](#デモと開発) · [関連ライブラリ](#関連ライブラリ) · [文字コードとマッピング](docs/mappings.md) · [変更履歴](CHANGELOG.md)
+
+日本語フォームやCSV、レガシーシステム連携向けの、文字集合・文字コード互換性とバイト数を検査するTypeScriptライブラリです。Fusai Hanabi OSSシリーズの一つです。ブラウザとNode.jsで利用でき、ESM、型定義、ランタイム依存ゼロに対応します。
+
+## インストール
+
+npm公開後は `npm install ja-char-check` で導入できます。公開前に試す場合は、このリポジトリで `npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
+
+ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.1.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+
+## 使い方
+
+```ts
+import {
+  checkCharacters, findUnsupportedChars, getByteLength, isEncodable, truncateByBytes,
+} from "ja-char-check"
+
+isEncodable("髙橋", "shift_jis") // false
+isEncodable("髙橋", "cp932")     // true
+getByteLength("A髙橋", "cp932")  // 5
+truncateByBytes("A髙橋", 4, "cp932") // "A髙"
+
+findUnsupportedChars("A𠮷", "cp932")[0]
+// { character: "𠮷", codePoint: 0x20BB7, utf16Index: 1, codePointIndex: 1,
+//   encoding: "cp932", reason: "unsupported_character", severity: "error" }
+
+const result = checkCharacters("受付\n①", {
+  encoding: "windows-31j",
+  rejectCategories: ["control"],
+})
+// result.encodable === true、result.ok === false
+```
+
+`unicode` はUnicodeスカラー値、`jis-x-0208` は文字集合への所属を確認します。`utf-8`、`shift_jis`、`cp932`（別名 `windows-31j`）ではバイト数も計算できます。Shift_JISとCP932は別のマッピングを使います。判定では元のコードポイントへの往復を要求し、未対応文字や不正なサロゲートを含む入力のバイト測定では `CharacterEncodingError` が発生します。切り詰めは既定で書記素クラスタ境界を使います。書記素クラスタを扱う機能には `Intl.Segmenter` が必要です。
+
+## 置換候補を表示して承認する
+
+```ts
+import { applyReplacements, suggestReplacements } from "ja-char-check"
+
+const input = "納期は1日〜3日、担当は𠮷田"
+const options = { encoding: "cp932" } as const
+const suggestions = suggestReplacements(input, options)
+// 「〜」に「～」を提案。候補には根拠と元の文字位置が付く。
+
+// 利用者がこの位置で「～」を選んだ場合
+const selectedIndex = suggestions[0].utf16Index
+const edited = applyReplacements(input, options, ({ utf16Index }) =>
+  utf16Index === selectedIndex ? "～" : undefined,
+)
+// "納期は1日～3日、担当は𠮷田"
+```
+
+候補はマッピング差分と一部のUnicode互換分解に限ります。人名・地名の異体字を候補に加えることはありません。置換後の文字列も、必要に応じて再検査できます。
+
+## 関連ライブラリ
+
+日本語フォームでは、入力の表記を整え、項目の形式を検証したうえで、保存やCSV出力の前に `ja-char-check` で文字コードとバイト数を確認できます。
+
+| ライブラリ | 用途 | リンク |
+| --- | --- | --- |
+| `normalize-ja-input` | 全角・半角、スペース、ハイフンなどの表記ゆれを正規化 | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [ライブデモ](https://fusaihanabi.github.io/normalize-ja-input/) |
+| `ja-form-validators` | 郵便番号・電話番号・フリガナなど、日本向けフォームの項目を検証 | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [ライブデモ](https://fusaihanabi.github.io/ja-form-validators/) |
+| `tiny-ja-date` | 日本語の日付表示、相対日付、営業日計算 | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [ライブデモ](https://fusaihanabi.github.io/tiny-ja-date/) |
+
+開発中の関連プロジェクトもあります。
+
+- `ja-ime-utils` は、日本語IMEの変換確定とフォーム送信を区別し、確定した入力を処理します。
+- `ja-input-mask` は、IMEを考慮しながら郵便番号、電話番号、日付などを入力欄で整形します。
+- `tiny-ja-money` は、円額の読み取り・表示、税額や按分の計算に使えます。
+- `ja-zengin-utils` は、全銀カナの検証と総合振込の120バイト固定長ファイルの生成・解析に使えます。
+
+[Fusai Hanabi OSS公式サイト](https://dl.fusai-hanabi.com/)
+
+## デモと開発
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npm run build:demo
+npm run check:demo
+npm run check:package
+```
+
+`docs/` を静的HTTPサーバーで開くと、文字コードやバイト上限を切り替え、文字位置、分類、置換候補を確認できます。Pythonが使える環境では、リポジトリのルートから `python -m http.server 8000 --bind 127.0.0.1 --directory docs` を実行し、ブラウザで `http://127.0.0.1:8000/` を開きます。GitHub Pagesでは `main` ブランチの `/docs` を公開元に指定できます。ライブラリ変更時は `npm run build:demo` で配下の配信用モジュールを更新します。
+
+`check:package` は `npm pack` で実物のtarballを生成し、オフラインで一時プロジェクトへインストールして、パッケージ名からのESM読み込みとTypeScript型解決を検証します。GitHub Actionsの確認対象はWindows・Ubuntu上のNode.js 22、24、26です。
+
+## ライセンス
+
+ライブラリとデモのコードは [MIT](LICENSE)、生成マッピングデータは [Unicode License v3](LICENSE-Unicode.txt) です。出典と再生成手順は [文字コードとマッピング](docs/mappings.md) を参照してください。

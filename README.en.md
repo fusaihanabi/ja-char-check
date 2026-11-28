@@ -1,0 +1,74 @@
+# ja-char-check
+
+[日本語](README.md) · [API](docs/api.md) · [Demo](#demo-and-release-checks) · [Related libraries](#related-libraries) · [Mapping sources and profiles](docs/mappings.md) · [Changelog](CHANGELOG.md)
+
+TypeScript checks for Japanese character repertoires, encoding compatibility, and byte limits in forms, CSV exports, and legacy integrations. Part of the Fusai Hanabi OSS series. The package provides ES modules and type declarations for browsers and Node.js with zero runtime dependencies.
+
+## Installation
+
+After npm publication, install with `npm install ja-char-check`. To try the project before publication, run `npm ci`, `npm run build`, and `npm pack` in this repository, then install the resulting `.tgz` in your project.
+
+After npm publication, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.1.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+
+## Usage
+
+```ts
+import {
+  checkCharacters, getByteLength, isEncodable, truncateByBytes,
+  suggestReplacements, applyReplacements,
+} from "ja-char-check"
+
+isEncodable("髙橋", "shift_jis") // false
+isEncodable("髙橋", "cp932")     // true
+getByteLength("A髙橋", "cp932")  // 5
+truncateByBytes("A髙橋", 4, "cp932") // "A髙"
+
+const check = checkCharacters("受付\n①", {
+  encoding: "windows-31j",
+  rejectCategories: ["control"],
+})
+// check.encodable is true; check.ok is false.
+
+const input = "1日〜3日 𠮷田"
+const options = { encoding: "cp932" } as const
+const suggestions = suggestReplacements(input, options)
+// Offers "～" for "〜" and explains the source mapping.
+
+// After the user approves the candidate at this position:
+const index = suggestions[0].utf16Index
+applyReplacements(input, options, (item) => item.utf16Index === index ? "～" : undefined)
+// "1日～3日 𠮷田"
+```
+
+`unicode` checks Unicode scalar values. `jis-x-0208` checks character-set membership. The byte APIs accept `utf-8`, `shift_jis`, `cp932`, and `windows-31j` (an alias of `cp932`). Each legacy profile requires an exact code-point round trip. Byte measurement throws `CharacterEncodingError` for lossy mappings, unsupported characters, or lone surrogates. Truncation respects grapheme clusters by default. Grapheme counting and truncation at a grapheme boundary use `Intl.Segmenter`.
+
+Character positions are zero-based UTF-16 offsets and code-point indices. Replacements require per-occurrence approval and are limited to documented legacy mapping variants and selected Unicode compatibility forms. Name and place-name ideographs are preserved.
+
+## Related libraries
+
+For Japanese forms, normalize the input and validate each field, then use `ja-char-check` to check encoding compatibility and byte limits before saving or exporting to CSV.
+
+| Library | Use it for | Links |
+| --- | --- | --- |
+| `normalize-ja-input` | Normalize character width, spaces, hyphens, and other input variants | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [Live demo](https://fusaihanabi.github.io/normalize-ja-input/) |
+| `ja-form-validators` | Validate Japanese postal codes, phone numbers, and furigana | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [Live demo](https://fusaihanabi.github.io/ja-form-validators/) |
+| `tiny-ja-date` | Format Japanese dates and relative dates and calculate business days | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [Live demo](https://fusaihanabi.github.io/tiny-ja-date/) |
+
+Related projects in development include the following.
+
+- `ja-ime-utils` distinguishes IME confirmation from form submission and helps process committed input.
+- `ja-input-mask` formats postal codes, phone numbers, and dates as users type, with support for Japanese IME.
+- `tiny-ja-money` parses and formats whole yen and handles tax and allocation calculations.
+- `ja-zengin-utils` validates Zengin kana and reads and writes 120-byte fixed-width bulk transfer files.
+
+[Fusai Hanabi OSS](https://dl.fusai-hanabi.com/)
+
+## Demo and release checks
+
+Run `npm ci`, `npm run typecheck`, `npm test`, `npm run build:demo`, and `npm run check:package`. The package check packs and installs a real tarball in an offline temporary consumer, then checks its ESM entry point and TypeScript declarations.
+
+Serve `docs/` over HTTP to use the interactive demo. For example, run `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:8000/`. The same directory is ready for GitHub Pages. Rebuild and check the generated browser modules with `npm run build:demo` and `npm run check:demo`.
+
+## License
+
+Library and demo code use the [MIT License](LICENSE). Generated mapping data uses the [Unicode License v3](LICENSE-Unicode.txt). See the [mapping sources and generation instructions](docs/mappings.md).

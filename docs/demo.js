@@ -1,0 +1,189 @@
+import {
+  applyReplacements, CharacterEncodingError, checkCharacters, countGraphemeClusters,
+  getByteLength, getCharacterCounts, suggestReplacements, truncateByBytes,
+} from "./lib/index.js"
+
+const input = document.querySelector("#input")
+const encodingControl = document.querySelector("#encoding")
+const limitControl = document.querySelector("#max-bytes")
+const form = document.querySelector("#input-form")
+const status = document.querySelector("#status")
+const prefix = document.querySelector("#prefix")
+const prefixNote = document.querySelector("#prefix-note")
+const rows = document.querySelector("#findings-body")
+const allowed = document.querySelector("#allowed")
+const rejectControl = document.querySelector("#reject-control")
+const codePointBoundary = document.querySelector("#code-point-boundary")
+
+const examples = {
+  legacy: "髙橋・﨑田・𠮷野\n① Ⅰ 〜 ～ ¥ \\ ｶﾞ",
+  unicode: "か\u3099 葛\u{E0100} 👩‍💻 A\u200BB\tC",
+  limits: "A髙橋ｶﾞ漢字ABC",
+}
+
+const reasons = {
+  invalid_surrogate: "孤立サロゲート", unsupported_character: "表現不可", non_round_trip: "往復変換不可",
+  disallowed_character: "許可文字の範囲外", control: "制御文字", invisible: "不可視文字",
+  variation_selector: "異体字セレクタ", combining_mark: "結合文字", vendor_extension: "ベンダー拡張",
+  private_use: "私用領域", halfwidth_kana: "半角カナ・約物", compatibility_ideograph: "互換漢字",
+}
+
+const areas = {
+  nec_special: "NEC特殊", nec_selected_ibm: "NEC選定IBM", ibm: "IBM拡張",
+  user_defined: "ユーザー定義", microsoft_single_byte: "Microsoft単バイト",
+}
+
+function codeLabel(codePoint) {
+  return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
+}
+
+function renderBytes(value, encoding) {
+  const byteOutput = document.querySelector("#bytes")
+  const membershipOnly = encoding === "unicode" || encoding === "jis-x-0208"
+  limitControl.disabled = membershipOnly
+  codePointBoundary.disabled = membershipOnly
+  byteOutput.textContent = "—"
+  prefix.value = ""
+  if (membershipOnly) {
+    prefixNote.textContent = "バイト数を計算するにはUTF-8、Shift_JIS、CP932のいずれかを選択してください。"
+    return
+  }
+  try {
+    byteOutput.textContent = getByteLength(value, encoding)
+  } catch (error) {
+    if (!(error instanceof CharacterEncodingError)) throw error
+    const { issue } = error
+    prefixNote.textContent = `UTF-16位置 ${issue.utf16Index} の ${codeLabel(issue.codePoint)} が${reasons[issue.reason]}のため計算できません。`
+    return
+  }
+  const limit = limitControl.valueAsNumber
+  if (!Number.isSafeInteger(limit) || limit < 0) {
+    prefixNote.textContent = "バイト上限に0以上の整数を入力してください。"
+    return
+  }
+  if (!codePointBoundary.checked && typeof Intl.Segmenter !== "function") {
+    prefixNote.textContent = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
+    return
+  }
+  prefix.value = truncateByBytes(value, limit, encoding, { boundary: codePointBoundary.checked ? "code-point" : "grapheme" })
+  const bytes = getByteLength(prefix.value, encoding)
+  prefixNote.textContent = `${bytes} / ${limit} バイト${prefix.value === value ? "" : "（上限で切り詰め）"}`
+}
+
+function renderFindings(result, value, encoding) {
+  const positions = new Map()
+  for (const issue of result.issues) {
+    if (!positions.has(issue.utf16Index)) positions.set(issue.utf16Index, [])
+    positions.get(issue.utf16Index).push(issue)
+  }
+  const suggestions = new Map(suggestReplacements(value, { encoding })
+    .map(({ utf16Index, candidates }) => [utf16Index, candidates]))
+  const fragment = document.createDocumentFragment()
+  for (const issues of positions.values()) {
+    const { character, codePoint, utf16Index, codePointIndex } = issues[0]
+    const row = fragment.appendChild(document.createElement("tr"))
+    row.setAttribute("role", "row")
+    const hiddenCharacter = issues.some(({ reason }) => ["control", "invisible", "invalid_surrogate"].includes(reason))
+    row.insertCell().textContent = hiddenCharacter ? "—" : character
+    for (const item of [codeLabel(codePoint), utf16Index, codePointIndex]) {
+      const cell = row.insertCell()
+      cell.className = "numeric"
+      cell.textContent = item
+    }
+    const diagnoses = row.insertCell()
+    const extensions = new Set()
+    for (const issue of issues) {
+      const item = diagnoses.appendChild(document.createElement("div"))
+      item.className = "issue"
+      item.dataset.severity = issue.severity
+      item.textContent = `${issue.severity === "error" ? "エラー" : "注意"}・${reasons[issue.reason]}`
+      for (const area of issue.cp932Extensions ?? []) extensions.add(areas[area])
+    }
+    if (extensions.size) {
+      const text = diagnoses.appendChild(document.createElement("div"))
+      text.className = "extensions"
+      text.textContent = Array.from(extensions).join(" / ")
+    }
+    const replacements = row.insertCell()
+    for (const candidate of suggestions.get(utf16Index) ?? []) {
+      const item = replacements.appendChild(document.createElement("div"))
+      item.className = "candidate"
+      const button = item.appendChild(document.createElement("button"))
+      button.type = "button"
+      button.textContent = `「${candidate.replacement}」に置換`
+      button.setAttribute("aria-label", `UTF-16位置 ${utf16Index} を「${candidate.replacement}」に置換`)
+      const basis = item.appendChild(document.createElement("small"))
+      basis.textContent = candidate.basis === "shared_legacy_code"
+        ? `同じバイト位置 0x${candidate.legacyCode.toString(16).toUpperCase()}` : "Unicode互換形（NFKC）"
+      button.addEventListener("click", () => {
+        input.value = applyReplacements(value, { encoding }, (issue) =>
+          issue.utf16Index === utf16Index ? candidate.replacement : undefined)
+        render()
+        input.focus()
+        input.setSelectionRange(utf16Index, utf16Index + candidate.replacement.length)
+      })
+    }
+    if (!replacements.childElementCount) {
+      replacements.textContent = "—"
+      replacements.className = "no-candidate"
+    }
+    for (const cell of row.cells) cell.setAttribute("role", "cell")
+  }
+  rows.replaceChildren(fragment)
+  document.querySelector("#table-region").hidden = positions.size === 0
+  document.querySelector("#empty-findings").hidden = positions.size !== 0
+}
+
+function render() {
+  const value = input.value
+  const encoding = encodingControl.value
+  const result = checkCharacters(value, {
+    encoding,
+    allowedCharacters: allowed.value || undefined,
+    rejectCategories: rejectControl.checked ? ["control"] : [],
+  })
+  const errors = result.issues.filter(({ severity }) => severity === "error").length
+  const warnings = result.issues.length - errors
+  status.dataset.state = result.ok ? "valid" : "invalid"
+  status.textContent = errors ? `エラー ${errors}件・注意 ${warnings}件` : `検査を通過・注意 ${warnings}件`
+
+  const counts = getCharacterCounts(value)
+  document.querySelector("#points").textContent = counts.codePointCount
+  document.querySelector("#units").textContent = counts.utf16CodeUnitCount
+  document.querySelector("#graphemes").textContent = typeof Intl.Segmenter === "function" ? countGraphemeClusters(value) : "—"
+  renderBytes(value, encoding)
+  renderFindings(result, value, encoding)
+}
+
+form.addEventListener("input", render)
+form.addEventListener("submit", (event) => event.preventDefault())
+for (const button of document.querySelectorAll("[data-sample]")) {
+  button.addEventListener("click", () => {
+    input.value = examples[button.dataset.sample]
+    render()
+    input.focus()
+  })
+}
+
+const copyStatus = document.querySelector("#copy-status")
+for (const button of document.querySelectorAll("[data-copy]")) {
+  if (!navigator.clipboard?.writeText) continue
+  const code = document.getElementById(button.dataset.copy)
+  button.hidden = false
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      button.textContent = "コピーしました"
+      copyStatus.textContent = "クリップボードにコピーしました。"
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      button.textContent = "選択しました"
+      copyStatus.textContent = "自動でコピーできなかったため、コードを選択しました。"
+    }
+  })
+}
+render()

@@ -1,0 +1,247 @@
+import { describe, expect, it } from "vitest"
+import {
+  applyReplacements, CharacterEncodingError, checkCharacters, classifyCharacter,
+  countGraphemeClusters, findUnsupportedChars, getByteLength, getCharacterCounts,
+  isEncodable, suggestReplacements, truncateByBytes,
+} from "../src/index.js"
+import type { ByteEncoding, CharacterEncoding } from "../src/index.js"
+
+describe("Unicode and Japanese repertoires", () => {
+  // JIS0208.TXT and SHIFTJIS.TXT v2.0, CP932.TXT v2.01, and Microsoft's bestfit932.txt.
+  it.each([
+    ["日",          true,  true,  true],  // 0x93FA
+    ["髙",          false, false, true],  // 0xFBFC, also 0xEEE0
+    ["﨑",          false, false, true],  // 0xFAB1, also 0xED95
+    ["𠮷",         false, false, false], // U+20BB7
+    ["①",          false, false, true],  // 0x8740
+    ["Ⅰ",          false, false, true],  // 0x8754, also 0xFA4A
+    ["ⅰ",          false, false, true],  // 0xFA40, also 0xEEEF
+    ["∵",          true,  true,  true],  // 0x81E6, also 0x879A and 0xFA5B
+    ["😀",         false, false, false],
+    ["ｶﾞ",         false, true,  true],  // 0xB6 0xDE
+    ["が",          true,  true,  true],  // 0x82AA
+    ["か\u3099",   false, false, false], // U+3099 combining voiced mark
+    ["葛\u{E0100}", false, false, false],
+    ["A",           false, true,  true],
+    ["\u0080",      false, false, true],  // CP932 single-byte extension
+    ["\uE000",      false, false, true],  // 0xF040
+    ["\uE757",      false, false, true],  // 0xF9FC
+    ["\uE758",      false, false, false],
+    ["\uF8F0",      false, false, true],  // 0xA0
+    ["\uF8F3",      false, false, true],  // 0xFF
+    ["\uF8F4",      false, false, false],
+  ] as const)("checks %j against JIS X 0208, Shift_JIS and CP932", (value, jis, shiftJis, cp932) => {
+    expect(isEncodable(value, "unicode")).toBe(true)
+    expect(isEncodable(value, "utf-8")).toBe(true)
+    expect(isEncodable(value, "jis-x-0208")).toBe(jis)
+    expect(isEncodable(value, "shift_jis")).toBe(shiftJis)
+    expect(isEncodable(value, "cp932")).toBe(cp932)
+    expect(isEncodable(value, "windows-31j")).toBe(cp932)
+  })
+
+  it.each([
+    ["〜", "～"], ["‖", "∥"], ["−", "－"], ["¢", "￠"], ["£", "￡"], ["¬", "￢"],
+  ] as const)("distinguishes mappings for %s and %s", (jis, windows) => {
+    expect(getByteLength(jis, "shift_jis")).toBe(2)
+    expect(isEncodable(jis, "cp932")).toBe(false)
+    expect(getByteLength(windows, "cp932")).toBe(2)
+    expect(isEncodable(windows, "shift_jis")).toBe(false)
+  })
+
+  it("distinguishes 0x5C, 0x7E and 0x815F and reports Microsoft best-fit mappings", () => {
+    expect(getByteLength("¥‾", "shift_jis")).toBe(2)
+    expect(getByteLength("\\", "shift_jis")).toBe(2)
+    expect(isEncodable("~", "shift_jis")).toBe(false)
+    expect(isEncodable("＼", "jis-x-0208")).toBe(false)
+    expect(getByteLength("\\~＼", "cp932")).toBe(4)
+    expect(findUnsupportedChars("¥ü〜", "windows-31j").map(({ reason }) => reason)).toEqual([
+      "non_round_trip", "non_round_trip", "unsupported_character",
+    ])
+  })
+
+  it("matches the documented repertoire totals", () => {
+    const allBmp = Array.from({ length: 0x10000 }, (_, cp) => String.fromCharCode(cp))
+      // Exclude UTF-16 surrogate code units from the BMP scalar values.
+      .map((character) => /[\uD800-\uDFFF]/u.test(character) ? "" : character).join("")
+    const count = (encoding: CharacterEncoding) => allBmp.length - findUnsupportedChars(allBmp, encoding).length
+    expect(count("jis-x-0208")).toBe(6879)
+    expect(count("shift_jis")).toBe(7070)
+    const windowsIssues = findUnsupportedChars(allBmp, "cp932")
+    expect(allBmp.length - windowsIssues.length).toBe(9402)
+    expect(windowsIssues.filter(({ reason }) => reason === "non_round_trip")).toHaveLength(84)
+  })
+
+  it.each(["unicode", "utf-8", "shift_jis", "cp932", "windows-31j", "jis-x-0208"] as const)(
+    "accepts the empty string for %s and rejects lone surrogates", (encoding) => {
+      expect(isEncodable("", encoding)).toBe(true)
+      expect(checkCharacters("", { encoding })).toEqual({ ok: true, encodable: true, encoding, issues: [] })
+      expect(findUnsupportedChars("\uD800A\uDC00", encoding).filter((issue) => issue.reason === "invalid_surrogate"))
+        .toEqual([
+          { character: "\uD800", codePoint: 0xd800, utf16Index: 0, codePointIndex: 0, encoding, reason: "invalid_surrogate", severity: "error" },
+          { character: "\uDC00", codePoint: 0xdc00, utf16Index: 2, codePointIndex: 2, encoding, reason: "invalid_surrogate", severity: "error" },
+        ])
+    },
+  )
+
+  it("reports each unsupported occurrence and both offsets", () => {
+    expect(findUnsupportedChars("A𠮷髙𠮷", "cp932")).toEqual([1, 4].map((utf16Index, index) => ({
+      character: "𠮷", codePoint: 0x20bb7, utf16Index, codePointIndex: 1 + index * 2,
+      encoding: "cp932", reason: "unsupported_character", severity: "error",
+    })))
+    expect(() => isEncodable("", "unknown" as CharacterEncoding)).toThrow(RangeError)
+  })
+})
+
+describe("classification and custom policies", () => {
+  it("reports vendor extensions, including duplicate byte assignments", () => {
+    expect(classifyCharacter("①").cp932Extensions).toEqual(["nec_special"])
+    expect(classifyCharacter("髙").cp932Extensions).toEqual(["nec_selected_ibm", "ibm"])
+    expect(classifyCharacter("﨑").categories).toEqual(["compatibility_ideograph", "vendor_extension"])
+    expect(classifyCharacter("∵")).toMatchObject({ categories: [], cp932Extensions: ["nec_special", "ibm"] })
+    expect(classifyCharacter("\uE000")).toMatchObject({ categories: ["private_use"], cp932Extensions: ["user_defined"] })
+    expect(classifyCharacter("\u0080")).toMatchObject({ categories: ["control", "vendor_extension"], cp932Extensions: ["microsoft_single_byte"] })
+  })
+
+  it.each([
+    ["\n", ["control"]],
+    ["\u007F", ["control"]],
+    ["\u200B", ["invisible"]],
+    ["\u200D", ["invisible"]],
+    ["\u2028", ["invisible"]],
+    ["\uFEFF", ["invisible"]],
+    ["\uFE0F", ["invisible", "variation_selector", "combining_mark"]],
+    ["\u{E0100}", ["invisible", "variation_selector", "combining_mark"]],
+    ["\u180F", ["invisible", "variation_selector", "combining_mark"]],
+    ["\u3099", ["combining_mark"]],
+    ["ﾞ", ["halfwidth_kana"]],
+    ["　", []],
+  ] as const)("classifies %j", (value, expected) => {
+    expect(classifyCharacter(value).categories).toEqual(expected)
+  })
+
+  it("accepts a single emoji or lone surrogate and rejects strings of other lengths", () => {
+    expect(classifyCharacter("😀")).toMatchObject({ isUnicodeScalar: true, codePoint: 0x1f600 })
+    expect(classifyCharacter("\uD800")).toMatchObject({ isUnicodeScalar: false, codePoint: 0xd800 })
+    expect(() => classifyCharacter("")).toThrow(RangeError)
+    expect(() => classifyCharacter("か\u3099")).toThrow(RangeError)
+  })
+
+  it("supports string, set and position-aware policies independently of encoding", () => {
+    expect(checkCharacters("𠮷吉", { allowedCharacters: "𠮷吉" }).ok).toBe(true)
+    expect(checkCharacters("吉田", { allowedCharacters: new Set(["吉"]) })).toMatchObject({
+      ok: false, encodable: true, issues: [{ reason: "disallowed_character", character: "田", utf16Index: 1 }],
+    })
+    expect(checkCharacters("𠮷A", { allowedCharacters: ({ utf16Index }) => utf16Index === 2 }).issues)
+      .toMatchObject([{ character: "𠮷", reason: "disallowed_character" }])
+    expect(checkCharacters("A", { allowedCharacters: "" }).ok).toBe(false)
+    const invalid = checkCharacters("\uD800", { allowedCharacters: () => { throw new Error("unexpected callback") } })
+    expect(invalid.issues).toHaveLength(1)
+  })
+
+  it("makes categories warnings by default, with opt-in rejection and filtering", () => {
+    expect(checkCharacters("\n①", { encoding: "cp932" })).toMatchObject({
+      ok: true, encodable: true, issues: [{ reason: "control", severity: "warning" },
+        { reason: "vendor_extension", severity: "warning", cp932Extensions: ["nec_special"] }],
+    })
+    expect(checkCharacters("\u200B\n", { reportCategories: [], rejectCategories: ["control"] })).toMatchObject({
+      ok: false, encodable: true, issues: [{ reason: "control", severity: "error" }],
+    })
+    expect(checkCharacters("\u{E0100}", { encoding: "shift_jis", reportCategories: ["variation_selector"] })
+      .issues.map(({ reason }) => reason)).toEqual(["unsupported_character", "variation_selector"])
+  })
+})
+
+describe("character counts and byte boundaries", () => {
+  it("distinguishes UTF-16, code points and grapheme clusters", () => {
+    const value = "A𠮷か\u3099葛\u{E0100}👩‍💻"
+    expect(getCharacterCounts(value)).toEqual({ utf16CodeUnitCount: 13, codePointCount: 9 })
+    expect(countGraphemeClusters(value)).toBe(5)
+    expect(getCharacterCounts("\uD800")).toEqual({ utf16CodeUnitCount: 1, codePointCount: 1 })
+    expect(getCharacterCounts("")).toEqual({ utf16CodeUnitCount: 0, codePointCount: 0 })
+    expect(countGraphemeClusters("")).toBe(0)
+  })
+
+  it.each([[0, 1], [0x7f, 1], [0x80, 2], [0x7ff, 2], [0x800, 3], [0xd7ff, 3],
+    [0xe000, 3], [0xffff, 3], [0x10000, 4], [0x10ffff, 4]])("counts UTF-8 bytes for U+%i", (cp, bytes) => {
+    expect(getByteLength(String.fromCodePoint(cp), "utf-8")).toBe(bytes)
+  })
+
+  it("counts mixed legacy bytes and empty strings", () => {
+    expect(getByteLength("Aｶﾞ漢\\", "shift_jis")).toBe(7)
+    expect(getByteLength("Aｶﾞ漢髙\\\uF8F0\uE000", "cp932")).toBe(11)
+    expect(getByteLength("", "utf-8")).toBe(0)
+    expect(getByteLength("", "shift_jis")).toBe(0)
+    expect(getByteLength("", "windows-31j")).toBe(0)
+  })
+
+  it("returns the longest whole-cluster prefix under the byte limit", () => {
+    expect(truncateByBytes("A漢字", 0, "shift_jis")).toBe("")
+    expect(truncateByBytes("A漢字", 2, "shift_jis")).toBe("A")
+    expect(truncateByBytes("A漢字", 3, "shift_jis")).toBe("A漢")
+    expect(truncateByBytes("A漢字", 5, "shift_jis")).toBe("A漢字")
+    expect(truncateByBytes("A👩‍💻B", 11, "utf-8")).toBe("A")
+    expect(truncateByBytes("A👩‍💻B", 12, "utf-8")).toBe("A👩‍💻")
+    expect(truncateByBytes("Aか\u3099B", 4, "utf-8")).toBe("A")
+    expect(truncateByBytes("A葛\u{E0100}B", 4, "utf-8")).toBe("A")
+    expect(truncateByBytes("AｶﾞB", 2, "cp932")).toBe("A")
+    expect(truncateByBytes("A\r\nB", 2, "utf-8")).toBe("A")
+    expect(truncateByBytes("", 0, "utf-8")).toBe("")
+  })
+
+  it("can truncate by code point without ever splitting a surrogate pair", () => {
+    const boundary = { boundary: "code-point" } as const
+    expect(truncateByBytes("A𠮷B", 4, "utf-8", boundary)).toBe("A")
+    expect(truncateByBytes("A𠮷B", 5, "utf-8", boundary)).toBe("A𠮷")
+    expect(truncateByBytes("Aか\u3099B", 4, "utf-8", boundary)).toBe("Aか")
+    expect(truncateByBytes("AｶﾞB", 2, "cp932", boundary)).toBe("Aｶ")
+  })
+
+  it("validates the whole input even after the byte limit", () => {
+    expect(() => truncateByBytes("A髙😀", 0, "cp932")).toThrow(CharacterEncodingError)
+    expect(() => truncateByBytes("ABC😀", 2, "cp932")).toThrow(expect.objectContaining({ issue: {
+      character: "😀", codePoint: 0x1f600, utf16Index: 3, codePointIndex: 3,
+      reason: "unsupported_character", encoding: "cp932", severity: "error",
+    } }))
+    expect(() => getByteLength("\uD800", "utf-8")).toThrow(expect.objectContaining({
+      issue: expect.objectContaining({ reason: "invalid_surrogate" }),
+    }))
+    expect(() => getByteLength("¥", "cp932")).toThrow(expect.objectContaining({
+      issue: expect.objectContaining({ reason: "non_round_trip" }),
+    }))
+  })
+
+  it.each([-1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])("rejects a byte limit of %j", (limit) => {
+    expect(() => truncateByBytes("", limit, "utf-8")).toThrow(RangeError)
+  })
+
+  it("rejects a repertoire without a concrete byte encoding at runtime", () => {
+    expect(() => getByteLength("", "jis-x-0208" as ByteEncoding)).toThrow(RangeError)
+  })
+})
+
+describe("replacement suggestions and approval", () => {
+  it("provides evidence for selected mappings and excludes name variants", () => {
+    expect(suggestReplacements("𠮷髙﨑神〜¥", { encoding: "cp932" })).toMatchObject([
+      { character: "〜", utf16Index: 5, codePointIndex: 4, candidates: [
+        { replacement: "～", kind: "legacy_mapping_variant", basis: "shared_legacy_code", legacyCode: 0x8160 },
+      ] },
+      { character: "¥", reason: "non_round_trip", candidates: [
+        { replacement: "￥", kind: "unicode_compatibility", basis: "unicode_nfkc" },
+      ] },
+    ])
+    expect(suggestReplacements("①Ⅰ", { encoding: "shift_jis" }).map(({ candidates }) => candidates[0].replacement))
+      .toEqual(["1", "I"])
+    expect(suggestReplacements("①Ⅰ〜", { encoding: "utf-8" })).toEqual([])
+    expect(suggestReplacements("①", { encoding: "jis-x-0208" })).toEqual([])
+  })
+
+  it("applies approved occurrences once and preserves the other input", () => {
+    const encoding = { encoding: "shift_jis" } as const
+    const input = "𠮷①①Ⅻ\uD800"
+    expect(applyReplacements(input, encoding, () => undefined)).toBe(input)
+    expect(applyReplacements(input, encoding, ({ utf16Index, candidates }) =>
+      utf16Index >= 3 ? candidates[0].replacement : undefined)).toBe("𠮷①1XII\uD800")
+    expect(() => applyReplacements(input, encoding, () => "2")).toThrow(RangeError)
+    expect(() => Reflect.apply(applyReplacements, undefined, [input, encoding])).toThrow(TypeError)
+  })
+})

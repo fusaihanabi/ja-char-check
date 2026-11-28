@@ -1,0 +1,33 @@
+import {
+  applyReplacements, checkCharacters, classifyCharacter, countGraphemeClusters,
+  findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
+  truncateByBytes, CharacterEncodingError,
+} from "ja-char-check"
+import type { CharacterEncoding, CharacterIssue, CheckCharactersResult, EncodingFailureReason } from "ja-char-check"
+
+const encoding: CharacterEncoding = "windows-31j"
+const result: CheckCharactersResult = checkCharacters("髙吉𠮷", { encoding })
+const issue: CharacterIssue | undefined = result.issues.find((item) => item.severity === "error")
+const reason: EncodingFailureReason = "unsupported_character"
+if (issue?.reason !== reason || issue.utf16Index !== 2) throw new Error("Unexpected validation result")
+if (!classifyCharacter("髙").cp932Extensions.includes("ibm")) throw new Error("Missing extension")
+if (countGraphemeClusters("か\u3099") !== 1 || getCharacterCounts("𠮷").utf16CodeUnitCount !== 2) {
+  throw new Error("Unexpected counts")
+}
+if (isEncodable("髙", "shift_jis") || findUnsupportedChars("髙", encoding).length !== 0) {
+  throw new Error("Unexpected repertoire")
+}
+if (getByteLength("A髙", encoding) !== 3 || truncateByBytes("A髙", 2, encoding) !== "A") {
+  throw new Error("Unexpected byte result")
+}
+const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
+if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
+try {
+  getByteLength("𠮷", encoding)
+  throw new Error("Expected CharacterEncodingError")
+} catch (error) {
+  if (!(error instanceof CharacterEncodingError) || error.issue.reason !== reason) throw error
+}
+
+// @ts-expect-error Unicode is a repertoire and has no byte count.
+void (() => getByteLength("A", "unicode"))
