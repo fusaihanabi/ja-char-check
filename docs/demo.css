@@ -108,11 +108,9 @@ td:first-child { min-width: 5.6rem; }
 .api-list div + div { border-top: 1px solid var(--line); margin-top: .7rem; padding-top: .7rem; }
 .api-list dt { color: var(--accent); font-size: .9rem; font-weight: 650; overflow-wrap: anywhere; }
 .api-list dd { color: var(--muted); font-size: .9rem; font-weight: 400; margin-top: .1rem; }
-.related-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
-.related-development { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.related-subtitle { margin: 1.4rem 0 .6rem; font-size: 1rem; }
+.related-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }
 .related-card { display: flex; flex-direction: column; padding: 1rem; border-radius: 12px; }
-.related-card h3, .related-card h4 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.related-card h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
 .related-card p { margin: .3rem 0 0; font-size: .88rem; color: var(--muted); }
 .related-links { display: flex; flex-wrap: wrap; gap: .7rem; padding-top: .55rem; margin-top: auto; font-size: .88rem; }
 .copy-status { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; clip-path: inset(50%); overflow: hidden; }

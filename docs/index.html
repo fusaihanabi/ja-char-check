@@ -151,13 +151,13 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
         <h2 id="cdn-title" class="section-title">CDN</h2>
         <p>npm公開後は、unpkgやjsDelivrからブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.1.1/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.1.0/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.1.1/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>
@@ -184,13 +184,26 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
           <p>日本語の日付表示、相対日付、営業日計算。</p>
           <div class="related-links"><a href="https://github.com/fusaihanabi/tiny-ja-date" aria-label="tiny-ja-date のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/tiny-ja-date/" aria-label="tiny-ja-date のライブデモ">ライブデモ</a></div>
         </li>
-      </ul>
-      <h3 class="related-subtitle">開発中の関連プロジェクト</h3>
-      <ul class="related-grid related-development">
-        <li class="panel related-card"><h4>ja-ime-utils</h4><p>IMEの変換確定とフォーム送信を区別し、確定入力を処理。</p></li>
-        <li class="panel related-card"><h4>ja-input-mask</h4><p>IMEを考慮し、郵便番号・電話番号・日付などを入力欄で整形。</p></li>
-        <li class="panel related-card"><h4>tiny-ja-money</h4><p>円額の読み取り、表示、税額や按分の計算。</p></li>
-        <li class="panel related-card"><h4>ja-zengin-utils</h4><p>全銀カナを検証し、総合振込の120バイト固定長ファイルを生成・解析。</p></li>
+        <li class="panel related-card">
+          <h3>ja-ime-utils</h3>
+          <p>IMEの変換確定とフォーム送信を区別し、確定入力を処理。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/ja-ime-utils" aria-label="ja-ime-utils のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/ja-ime-utils/" aria-label="ja-ime-utils のライブデモ">ライブデモ</a></div>
+        </li>
+        <li class="panel related-card">
+          <h3>ja-input-mask</h3>
+          <p>IMEを考慮し、郵便番号・電話番号・日付などを入力欄で整形。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/ja-input-mask" aria-label="ja-input-mask のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/ja-input-mask/" aria-label="ja-input-mask のライブデモ">ライブデモ</a></div>
+        </li>
+        <li class="panel related-card">
+          <h3>tiny-ja-money</h3>
+          <p>円額の読み取り、表示、税額や按分の計算。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/tiny-ja-money" aria-label="tiny-ja-money のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/tiny-ja-money/" aria-label="tiny-ja-money のライブデモ">ライブデモ</a></div>
+        </li>
+        <li class="panel related-card">
+          <h3>ja-zengin-utils</h3>
+          <p>全銀カナを検証し、総合振込の120バイト固定長ファイルを生成・解析。</p>
+          <div class="related-links"><a href="https://github.com/fusaihanabi/ja-zengin-utils" aria-label="ja-zengin-utils のGitHub">GitHub</a><a href="https://fusaihanabi.github.io/ja-zengin-utils/" aria-label="ja-zengin-utils のライブデモ">ライブデモ</a></div>
+        </li>
       </ul>
     </section>
   </main>

@@ -1,6 +1,6 @@
 # ja-char-check
 
-[English](README.en.md) · [API](docs/api.md) · [デモと開発](#デモと開発) · [関連ライブラリ](#関連ライブラリ) · [文字コードとマッピング](docs/mappings.md) · [変更履歴](CHANGELOG.md)
+[English](README.en.md) · [ライブデモ](https://fusaihanabi.github.io/ja-char-check/) · [API](docs/api.md) · [関連ライブラリ](#関連ライブラリ) · [文字コードとマッピング](docs/mappings.md) · [変更履歴](CHANGELOG.md)
 
 日本語フォームやCSV、レガシーシステム連携向けの、文字集合・文字コード互換性とバイト数を検査するTypeScriptライブラリです。Fusai Hanabi OSSシリーズの一つです。ブラウザとNode.jsで利用でき、ESM、型定義、ランタイム依存ゼロに対応します。
 
@@ -8,7 +8,7 @@
 
 npm公開後は `npm install ja-char-check` で導入できます。公開前に試す場合は、このリポジトリで `npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.1.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.1.1/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.1/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
@@ -64,13 +64,10 @@ const edited = applyReplacements(input, options, ({ utf16Index }) =>
 | `normalize-ja-input` | 全角・半角、スペース、ハイフンなどの表記ゆれを正規化 | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [ライブデモ](https://fusaihanabi.github.io/normalize-ja-input/) |
 | `ja-form-validators` | 郵便番号・電話番号・フリガナなど、日本向けフォームの項目を検証 | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [ライブデモ](https://fusaihanabi.github.io/ja-form-validators/) |
 | `tiny-ja-date` | 日本語の日付表示、相対日付、営業日計算 | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [ライブデモ](https://fusaihanabi.github.io/tiny-ja-date/) |
-
-開発中の関連プロジェクトもあります。
-
-- `ja-ime-utils` は、日本語IMEの変換確定とフォーム送信を区別し、確定した入力を処理します。
-- `ja-input-mask` は、IMEを考慮しながら郵便番号、電話番号、日付などを入力欄で整形します。
-- `tiny-ja-money` は、円額の読み取り・表示、税額や按分の計算に使えます。
-- `ja-zengin-utils` は、全銀カナの検証と総合振込の120バイト固定長ファイルの生成・解析に使えます。
+| `ja-ime-utils` | 日本語IMEの変換確定とフォーム送信を区別し、確定した入力を処理 | [GitHub](https://github.com/fusaihanabi/ja-ime-utils) · [ライブデモ](https://fusaihanabi.github.io/ja-ime-utils/) |
+| `ja-input-mask` | IMEを考慮しながら郵便番号、電話番号、日付などを入力欄で整形 | [GitHub](https://github.com/fusaihanabi/ja-input-mask) · [ライブデモ](https://fusaihanabi.github.io/ja-input-mask/) |
+| `tiny-ja-money` | 円額の読み取り・表示、税額や按分の計算 | [GitHub](https://github.com/fusaihanabi/tiny-ja-money) · [ライブデモ](https://fusaihanabi.github.io/tiny-ja-money/) |
+| `ja-zengin-utils` | 全銀カナの検証、総合振込の120バイト固定長ファイルの生成・解析 | [GitHub](https://github.com/fusaihanabi/ja-zengin-utils) · [ライブデモ](https://fusaihanabi.github.io/ja-zengin-utils/) |
 
 [Fusai Hanabi OSS公式サイト](https://dl.fusai-hanabi.com/)
 

@@ -1,6 +1,6 @@
 # ja-char-check
 
-[日本語](README.md) · [API](docs/api.md) · [Demo](#demo-and-release-checks) · [Related libraries](#related-libraries) · [Mapping sources and profiles](docs/mappings.md) · [Changelog](CHANGELOG.md)
+[日本語](README.md) · [Live demo](https://fusaihanabi.github.io/ja-char-check/) · [API](docs/api.md) · [Related libraries](#related-libraries) · [Mapping sources and profiles](docs/mappings.md) · [Changelog](CHANGELOG.md)
 
 TypeScript checks for Japanese character repertoires, encoding compatibility, and byte limits in forms, CSV exports, and legacy integrations. Part of the Fusai Hanabi OSS series. The package provides ES modules and type declarations for browsers and Node.js with zero runtime dependencies.
 
@@ -8,7 +8,7 @@ TypeScript checks for Japanese character repertoires, encoding compatibility, an
 
 After npm publication, install with `npm install ja-char-check`. To try the project before publication, run `npm ci`, `npm run build`, and `npm pack` in this repository, then install the resulting `.tgz` in your project.
 
-After npm publication, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.1.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+After npm publication, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.1.1/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.1/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
 
 ## Usage
 
@@ -53,13 +53,10 @@ For Japanese forms, normalize the input and validate each field, then use `ja-ch
 | `normalize-ja-input` | Normalize character width, spaces, hyphens, and other input variants | [GitHub](https://github.com/fusaihanabi/normalize-ja-input) · [Live demo](https://fusaihanabi.github.io/normalize-ja-input/) |
 | `ja-form-validators` | Validate Japanese postal codes, phone numbers, and furigana | [GitHub](https://github.com/fusaihanabi/ja-form-validators) · [Live demo](https://fusaihanabi.github.io/ja-form-validators/) |
 | `tiny-ja-date` | Format Japanese dates and relative dates and calculate business days | [GitHub](https://github.com/fusaihanabi/tiny-ja-date) · [Live demo](https://fusaihanabi.github.io/tiny-ja-date/) |
-
-Related projects in development include the following.
-
-- `ja-ime-utils` distinguishes IME confirmation from form submission and helps process committed input.
-- `ja-input-mask` formats postal codes, phone numbers, and dates as users type, with support for Japanese IME.
-- `tiny-ja-money` parses and formats whole yen and handles tax and allocation calculations.
-- `ja-zengin-utils` validates Zengin kana and reads and writes 120-byte fixed-width bulk transfer files.
+| `ja-ime-utils` | Distinguish IME confirmation from form submission and process committed input | [GitHub](https://github.com/fusaihanabi/ja-ime-utils) · [Live demo](https://fusaihanabi.github.io/ja-ime-utils/) |
+| `ja-input-mask` | Format postal codes, phone numbers, and dates as users type, with Japanese IME support | [GitHub](https://github.com/fusaihanabi/ja-input-mask) · [Live demo](https://fusaihanabi.github.io/ja-input-mask/) |
+| `tiny-ja-money` | Parse and format whole yen and calculate tax and allocations | [GitHub](https://github.com/fusaihanabi/tiny-ja-money) · [Live demo](https://fusaihanabi.github.io/tiny-ja-money/) |
+| `ja-zengin-utils` | Validate Zengin kana and read or write 120-byte fixed-width bulk transfer files | [GitHub](https://github.com/fusaihanabi/ja-zengin-utils) · [Live demo](https://fusaihanabi.github.io/ja-zengin-utils/) |
 
 [Fusai Hanabi OSS](https://dl.fusai-hanabi.com/)
 
