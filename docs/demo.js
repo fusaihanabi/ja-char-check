@@ -113,8 +113,13 @@ function renderFindings(result, value, encoding) {
       button.textContent = `「${candidate.replacement}」に置換`
       button.setAttribute("aria-label", `UTF-16位置 ${utf16Index} を「${candidate.replacement}」に置換`)
       const basis = item.appendChild(document.createElement("small"))
-      basis.textContent = candidate.basis === "shared_legacy_code"
-        ? `同じバイト位置 0x${candidate.legacyCode.toString(16).toUpperCase()}` : "Unicode互換形（NFKC）"
+      if (candidate.basis === "shared_legacy_code") {
+        basis.textContent = `同じバイト位置 0x${candidate.legacyCode.toString(16).toUpperCase()}`
+      } else if (candidate.basis === "width_variant") {
+        basis.textContent = "円記号の全角形"
+      } else {
+        basis.textContent = "Unicode互換形（NFKC）"
+      }
       button.addEventListener("click", () => {
         input.value = applyReplacements(value, { encoding }, (issue) =>
           issue.utf16Index === utf16Index ? candidate.replacement : undefined)

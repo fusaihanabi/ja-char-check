@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.1.1 — Unreleased
+## 0.2.0 — Unreleased
+
+- Report `basis: "width_variant"` for the `¥` → `￥` replacement and label it as a fullwidth yen sign in the demo. Consumers that branch on `ReplacementCandidate.basis` should handle the new value.
+- Show the Shift_JIS and CP932 backslash byte counts in both READMEs and the demo. Document how `truncateByBytes` reports unsupported characters beyond the byte limit.
+
+## 0.1.1
 
 - Link all seven related projects to their public repositories and live demos from the Japanese and English READMEs and the demo.
 - Link the published ja-char-check demo from both READMEs and update the CDN examples for 0.1.1.

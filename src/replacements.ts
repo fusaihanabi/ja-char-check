@@ -3,7 +3,7 @@ import type { CharacterEncoding, EncodingIssue } from "./encoding.js"
 
 export type ReplacementCandidate =
   | { replacement: string; kind: "legacy_mapping_variant"; basis: "shared_legacy_code"; legacyCode: number }
-  | { replacement: string; kind: "unicode_compatibility"; basis: "unicode_nfkc" }
+  | { replacement: string; kind: "unicode_compatibility"; basis: "unicode_nfkc" | "width_variant" }
 export type ReplacementKind = ReplacementCandidate["kind"]
 
 export interface ReplacementOptions {
@@ -36,10 +36,12 @@ export function suggestReplacements(value: string, { encoding }: ReplacementOpti
         candidates.push({ replacement, legacyCode, kind: "legacy_mapping_variant", basis: "shared_legacy_code" })
       }
     }
-    // Offer NFKC decompositions for numeric symbols and the yen width pair.
-    if (codePoint >= 0x2460 && codePoint <= 0x2473 || codePoint >= 0x2160 && codePoint <= 0x217f ||
-        character === "¥" || character === "￥") {
-      const replacement = character === "¥" ? "￥" : character.normalize("NFKC")
+    if (character === "¥" && isEncodable("￥", encoding)) {
+      candidates.push({ replacement: "￥", kind: "unicode_compatibility", basis: "width_variant" })
+    }
+    if ((codePoint >= 0x2460 && codePoint <= 0x2473) || (codePoint >= 0x2160 && codePoint <= 0x217f) ||
+        character === "￥") {
+      const replacement = character.normalize("NFKC")
       if (replacement !== character && isEncodable(replacement, encoding)) {
         candidates.push({ replacement, kind: "unicode_compatibility", basis: "unicode_nfkc" })
       }

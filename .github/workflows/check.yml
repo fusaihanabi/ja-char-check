@@ -28,5 +28,6 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - run: npm run check:package
+      - name: Check the package with dry-run mode inherited
+        run: npm --dry-run run check:package
       - run: npm run check:demo

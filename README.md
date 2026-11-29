@@ -8,7 +8,7 @@
 
 npm公開後は `npm install ja-char-check` で導入できます。公開前に試す場合は、このリポジトリで `npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.1.1/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.1.1/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.2.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.2.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
@@ -34,6 +34,8 @@ const result = checkCharacters("受付\n①", {
 ```
 
 `unicode` はUnicodeスカラー値、`jis-x-0208` は文字集合への所属を確認します。`utf-8`、`shift_jis`、`cp932`（別名 `windows-31j`）ではバイト数も計算できます。Shift_JISとCP932は別のマッピングを使います。判定では元のコードポイントへの往復を要求し、未対応文字や不正なサロゲートを含む入力のバイト測定では `CharacterEncodingError` が発生します。切り詰めは既定で書記素クラスタ境界を使います。書記素クラスタを扱う機能には `Intl.Segmenter` が必要です。
+
+バックスラッシュ `\`（U+005C）は、このライブラリの `shift_jis` では2バイト、`cp932` では1バイトです。連携先のエンコーダーが使うマッピングに合わせて判定プロファイルを選んでください。 [文字コードとマッピング](docs/mappings.md)
 
 ## 置換候補を表示して承認する
 

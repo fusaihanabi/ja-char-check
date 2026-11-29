@@ -53,6 +53,7 @@ describe("Unicode and Japanese repertoires", () => {
     expect(getByteLength("\\", "shift_jis")).toBe(2)
     expect(isEncodable("~", "shift_jis")).toBe(false)
     expect(isEncodable("＼", "jis-x-0208")).toBe(false)
+    expect(getByteLength("\\", "cp932")).toBe(1)
     expect(getByteLength("\\~＼", "cp932")).toBe(4)
     expect(findUnsupportedChars("¥ü〜", "windows-31j").map(({ reason }) => reason)).toEqual([
       "non_round_trip", "non_round_trip", "unsupported_character",
@@ -226,13 +227,21 @@ describe("replacement suggestions and approval", () => {
         { replacement: "～", kind: "legacy_mapping_variant", basis: "shared_legacy_code", legacyCode: 0x8160 },
       ] },
       { character: "¥", reason: "non_round_trip", candidates: [
-        { replacement: "￥", kind: "unicode_compatibility", basis: "unicode_nfkc" },
+        { replacement: "￥", kind: "unicode_compatibility", basis: "width_variant" },
       ] },
     ])
-    expect(suggestReplacements("①Ⅰ", { encoding: "shift_jis" }).map(({ candidates }) => candidates[0].replacement))
-      .toEqual(["1", "I"])
+    expect(suggestReplacements("①Ⅰ", { encoding: "shift_jis" }).map(({ candidates }) => candidates[0])).toEqual([
+      { replacement: "1", kind: "unicode_compatibility", basis: "unicode_nfkc" },
+      { replacement: "I", kind: "unicode_compatibility", basis: "unicode_nfkc" },
+    ])
     expect(suggestReplacements("①Ⅰ〜", { encoding: "utf-8" })).toEqual([])
     expect(suggestReplacements("①", { encoding: "jis-x-0208" })).toEqual([])
+  })
+
+  it.each(["windows-31j", "jis-x-0208"] as const)("reports the yen width variant for %s", (encoding) => {
+    expect(suggestReplacements("¥", { encoding })[0]?.candidates).toEqual([
+      { replacement: "￥", kind: "unicode_compatibility", basis: "width_variant" },
+    ])
   })
 
   it("applies approved occurrences once and preserves the other input", () => {

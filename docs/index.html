@@ -63,13 +63,14 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
             <div class="fields">
               <div>
                 <label for="encoding">文字コード・文字集合</label>
-                <select id="encoding">
+                <select id="encoding" aria-describedby="encoding-note">
                   <option value="cp932">Windows-31J / CP932</option>
-                  <option value="shift_jis">Shift_JIS</option>
+                  <option value="shift_jis">Shift_JIS（JIS対応表）</option>
                   <option value="utf-8">UTF-8</option>
                   <option value="jis-x-0208">JIS X 0208</option>
                   <option value="unicode">Unicode</option>
                 </select>
+                <p id="encoding-note" class="note"><code>\</code>（U+005C）は、このShift_JISでは2バイト、CP932では1バイトです。</p>
               </div>
               <div>
                 <label for="max-bytes">バイト上限</label>
@@ -151,13 +152,13 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
         <h2 id="cdn-title" class="section-title">CDN</h2>
         <p>npm公開後は、unpkgやjsDelivrからブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.1.1/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.2.0/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.1.1/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.2.0/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>

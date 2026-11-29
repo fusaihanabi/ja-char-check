@@ -11,7 +11,8 @@ const consumer = await realpath(await mkdtemp(join(root, ".check-package-")))
 if (dirname(consumer) !== root) throw new Error("Package check directory escaped the repository")
 
 try {
-  const pack = execFileSync(process.execPath, [npm, "pack", "--offline", "--ignore-scripts", "--json",
+  // A publish dry run still needs a real tarball and install in this temporary directory.
+  const pack = execFileSync(process.execPath, [npm, "pack", "--no-dry-run", "--offline", "--ignore-scripts", "--json",
     "--pack-destination", consumer], { cwd: root, encoding: "utf8" })
   const [manifest] = JSON.parse(pack)
   const paths = manifest.files.map(({ path }) => path)
@@ -24,7 +25,7 @@ try {
   await writeFile(join(consumer, "package.json"), JSON.stringify({ name: "package-consumer", private: true }))
   await copyFile(new URL("../test/package-consumer.mts", import.meta.url), join(consumer, "consumer.mts"))
   const runOptions = { cwd: consumer, stdio: "inherit" }
-  execFileSync(process.execPath, [npm, "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
+  execFileSync(process.execPath, [npm, "install", "--no-dry-run", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
     join(consumer, manifest.filename)], runOptions)
   const installed = JSON.parse(await readFile(join(consumer, "node_modules", manifest.name, "package.json"), "utf8"))
   assert.equal(installed.sideEffects, false)

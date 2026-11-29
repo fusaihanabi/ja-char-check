@@ -22,6 +22,8 @@ if (getByteLength("A髙", encoding) !== 3 || truncateByBytes("A髙", 2, encoding
 }
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
+const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]
+if (yen?.basis !== "width_variant" || yen.replacement !== "￥") throw new Error("Unexpected yen replacement")
 try {
   getByteLength("𠮷", encoding)
   throw new Error("Expected CharacterEncodingError")

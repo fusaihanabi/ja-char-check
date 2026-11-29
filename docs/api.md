@@ -72,13 +72,13 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 バイト系APIは入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。`unicode` と `jis-x-0208` は所属判定用のため、バイト系APIへの指定は `RangeError` になります。書記素クラスタの分割には実行環境の `Intl.Segmenter` が必要です。上限内で入力全体を返せる場合や、空の接頭辞を返す場合、切り詰めに書記素分割は発生しません。
 
 ```ts
-import { CharacterEncodingError, getByteLength, truncateByBytes } from "ja-char-check"
+import { CharacterEncodingError, truncateByBytes } from "ja-char-check"
 
 truncateByBytes("Aか\u3099", 4, "utf-8") // "A"
 truncateByBytes("Aか\u3099", 4, "utf-8", { boundary: "code-point" }) // "Aか"
 
 try {
-  getByteLength("A𠮷", "cp932")
+  truncateByBytes("A𠮷", 1, "cp932") // 上限外の「𠮷」で例外
 } catch (error) {
   if (error instanceof CharacterEncodingError) console.log(error.issue.utf16Index) // 1
 }
@@ -91,6 +91,7 @@ try {
 | `kind` | `basis` | 根拠 |
 | --- | --- | --- |
 | `legacy_mapping_variant` | `shared_legacy_code` | Shift_JISとCP932で同じバイト位置に割り当てられた異なる文字。`legacyCode` がその位置を示す。 |
-| `unicode_compatibility` | `unicode_nfkc` | 丸数字、ローマ数字のNFKC互換分解、または円記号の全角・半角の組。例では `①` から `1`、`Ⅻ` から `XII`。 |
+| `unicode_compatibility` | `unicode_nfkc` | NFKCによる互換分解。例では `①` から `1`、`Ⅻ` から `XII`。 |
+| `unicode_compatibility` | `width_variant` | 円記号の幅違い。`¥`（U+00A5）に対して `￥`（U+FFE5）を提案。 |
 
 `applyReplacements(value, { encoding }, approve)` は各出現箇所の候補を `approve` に渡します。コールバックはその出現箇所で承認した候補の文字列を返します。`undefined` は元の文字をそのまま使います。候補外の値には `RangeError`、コールバック省略には `TypeError` が発生します。位置は元入力上の値です。候補を持たない文字や未承認の文字は保持されるため、変換先への出力可否は置換後に `isEncodable` などで確認できます。
