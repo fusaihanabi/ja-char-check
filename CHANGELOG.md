@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.2.0 — Unreleased
+## 0.3.0 — Unreleased
+
+- Add opt-in `validation: "prefix"` to `truncateByBytes` for fixed-width fields. It stops validating once the byte limit is reached or the next encodable character exceeds the limit. The default still validates the full input.
+- Add a demo control for prefix validation and document how it interacts with grapheme boundaries.
+
+## 0.2.0
 
 - Report `basis: "width_variant"` for the `¥` → `￥` replacement and label it as a fullwidth yen sign in the demo. Consumers that branch on `ReplacementCandidate.basis` should handle the new value.
 - Show the Shift_JIS and CP932 backslash byte counts in both READMEs and the demo. Document how `truncateByBytes` reports unsupported characters beyond the byte limit.

@@ -4,7 +4,7 @@ import {
   countGraphemeClusters, findUnsupportedChars, getByteLength, getCharacterCounts,
   isEncodable, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
-import type { ByteEncoding, CharacterEncoding } from "../src/index.js"
+import type { ByteEncoding, CharacterEncoding, TruncateOptions } from "../src/index.js"
 
 describe("Unicode and Japanese repertoires", () => {
   // JIS0208.TXT and SHIFTJIS.TXT v2.0, CP932.TXT v2.01, and Microsoft's bestfit932.txt.
@@ -199,6 +199,8 @@ describe("character counts and byte boundaries", () => {
 
   it("validates the whole input even after the byte limit", () => {
     expect(() => truncateByBytes("A髙😀", 0, "cp932")).toThrow(CharacterEncodingError)
+    expect(() => truncateByBytes("A𠮷", 1, "cp932")).toThrow(CharacterEncodingError)
+    expect(() => truncateByBytes("A𠮷", 1, "cp932", { validation: "all" })).toThrow(CharacterEncodingError)
     expect(() => truncateByBytes("ABC😀", 2, "cp932")).toThrow(expect.objectContaining({ issue: {
       character: "😀", codePoint: 0x1f600, utf16Index: 3, codePointIndex: 3,
       reason: "unsupported_character", encoding: "cp932", severity: "error",
@@ -209,6 +211,42 @@ describe("character counts and byte boundaries", () => {
     expect(() => getByteLength("¥", "cp932")).toThrow(expect.objectContaining({
       issue: expect.objectContaining({ reason: "non_round_trip" }),
     }))
+  })
+
+  it("stops prefix validation when the byte limit is reached or the next character cannot fit", () => {
+    const options = { validation: "prefix" } as const
+    expect(truncateByBytes("A𠮷", 1, "cp932", options)).toBe("A")
+    expect(truncateByBytes("A漢𠮷", 2, "cp932", options)).toBe("A")
+    expect(truncateByBytes("𠮷", 0, "cp932", options)).toBe("")
+    expect(truncateByBytes("漢𠮷", 1, "cp932", options)).toBe("")
+    expect(truncateByBytes("A漢", 5, "cp932", options)).toBe("A漢")
+  })
+
+  it("reports the original position of an encoding failure before the prefix limit", () => {
+    const options = { validation: "prefix" } as const
+    expect(() => truncateByBytes("A𠮷", 2, "cp932", options)).toThrow(expect.objectContaining({ issue: {
+      character: "𠮷", codePoint: 0x20bb7, utf16Index: 1, codePointIndex: 1,
+      reason: "unsupported_character", encoding: "cp932", severity: "error",
+    } }))
+    expect(truncateByBytes("😀\uD800", 4, "utf-8", options)).toBe("😀")
+    expect(() => truncateByBytes("😀\uD800", 5, "utf-8", options)).toThrow(expect.objectContaining({ issue: {
+      character: "\uD800", codePoint: 0xd800, utf16Index: 2, codePointIndex: 1,
+      reason: "invalid_surrogate", encoding: "utf-8", severity: "error",
+    } }))
+  })
+
+  it("uses the original grapheme boundaries after prefix validation stops", () => {
+    const options = { validation: "prefix" } as const
+    const input = "Aか\u3099"
+    expect(truncateByBytes(input, 3, "cp932", options)).toBe("A")
+    expect(truncateByBytes(input, 3, "cp932", { ...options, boundary: "code-point" })).toBe("Aか")
+    expect(() => truncateByBytes(input, 4, "cp932", options)).toThrow(CharacterEncodingError)
+  })
+
+  it("validates truncation options even when a zero-byte prefix can be returned", () => {
+    expect(() => truncateByBytes("", 0, "utf-8", { validation: "unknown" as TruncateOptions["validation"] }))
+      .toThrow(RangeError)
+    expect(() => truncateByBytes("", 0, "unicode" as ByteEncoding, { validation: "prefix" })).toThrow(RangeError)
   })
 
   it.each([-1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])("rejects a byte limit of %j", (limit) => {

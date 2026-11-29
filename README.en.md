@@ -6,9 +6,9 @@ TypeScript checks for Japanese character repertoires, encoding compatibility, an
 
 ## Installation
 
-After npm publication, install with `npm install ja-char-check`. To try the project before publication, run `npm ci`, `npm run build`, and `npm pack` in this repository, then install the resulting `.tgz` in your project.
+Install a published version with `npm install ja-char-check`. To try an unreleased version from this repository, run `npm ci`, `npm run build`, and `npm pack`, then install the resulting `.tgz` in your project.
 
-After npm publication, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.2.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.2.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+Once 0.3.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.3.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
 
 ## Usage
 
@@ -43,6 +43,12 @@ applyReplacements(input, options, (item) => item.utf16Index === index ? "～" : 
 `unicode` checks Unicode scalar values. `jis-x-0208` checks character-set membership. The byte APIs accept `utf-8`, `shift_jis`, `cp932`, and `windows-31j` (an alias of `cp932`). Each legacy profile requires an exact code-point round trip. Byte measurement throws `CharacterEncodingError` for lossy mappings, unsupported characters, or lone surrogates. Truncation respects grapheme clusters by default. Grapheme counting and truncation at a grapheme boundary use `Intl.Segmenter`.
 
 The backslash `\` (U+005C) takes two bytes under this library's `shift_jis` profile and one byte under `cp932`. Choose a profile that matches your output encoder's mapping. [Mapping sources and profiles](docs/mappings.md)
+
+For a fixed-width field, set `validation: "prefix"` to stop checking when the byte limit is reached or the next encodable character would exceed it. The default, `validation: "all"`, checks the entire input. [Byte APIs](docs/api.md#文字数バイト数)
+
+```ts
+truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
+```
 
 Character positions are zero-based UTF-16 offsets and code-point indices. Replacements require per-occurrence approval and are limited to documented legacy mapping variants and selected Unicode compatibility forms. Name and place-name ideographs are preserved.
 

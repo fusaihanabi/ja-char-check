@@ -14,6 +14,7 @@ const rows = document.querySelector("#findings-body")
 const allowed = document.querySelector("#allowed")
 const rejectControl = document.querySelector("#reject-control")
 const codePointBoundary = document.querySelector("#code-point-boundary")
+const prefixValidation = document.querySelector("#prefix-validation")
 
 const examples = {
   legacy: "髙橋・﨑田・𠮷野\n① Ⅰ 〜 ～ ¥ \\ ｶﾞ",
@@ -37,24 +38,31 @@ function codeLabel(codePoint) {
   return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
 }
 
+function showByteIssue({ utf16Index, codePoint, reason }) {
+  prefixNote.textContent = `UTF-16位置 ${utf16Index} の ${codeLabel(codePoint)} が${reasons[reason]}のため計算できません。`
+}
+
 function renderBytes(value, encoding) {
   const byteOutput = document.querySelector("#bytes")
   const membershipOnly = encoding === "unicode" || encoding === "jis-x-0208"
   limitControl.disabled = membershipOnly
   codePointBoundary.disabled = membershipOnly
+  prefixValidation.disabled = membershipOnly
   byteOutput.textContent = "—"
   prefix.value = ""
   if (membershipOnly) {
     prefixNote.textContent = "バイト数を計算するにはUTF-8、Shift_JIS、CP932のいずれかを選択してください。"
     return
   }
+  const validation = prefixValidation.checked ? "prefix" : "all"
   try {
     byteOutput.textContent = getByteLength(value, encoding)
   } catch (error) {
     if (!(error instanceof CharacterEncodingError)) throw error
-    const { issue } = error
-    prefixNote.textContent = `UTF-16位置 ${issue.utf16Index} の ${codeLabel(issue.codePoint)} が${reasons[issue.reason]}のため計算できません。`
-    return
+    if (validation === "all") {
+      showByteIssue(error.issue)
+      return
+    }
   }
   const limit = limitControl.valueAsNumber
   if (!Number.isSafeInteger(limit) || limit < 0) {
@@ -65,7 +73,14 @@ function renderBytes(value, encoding) {
     prefixNote.textContent = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
     return
   }
-  prefix.value = truncateByBytes(value, limit, encoding, { boundary: codePointBoundary.checked ? "code-point" : "grapheme" })
+  const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
+  try {
+    prefix.value = truncateByBytes(value, limit, encoding, { boundary, validation })
+  } catch (error) {
+    if (!(error instanceof CharacterEncodingError)) throw error
+    showByteIssue(error.issue)
+    return
+  }
   const bytes = getByteLength(prefix.value, encoding)
   prefixNote.textContent = `${bytes} / ${limit} バイト${prefix.value === value ? "" : "（上限で切り詰め）"}`
 }

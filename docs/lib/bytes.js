@@ -14,7 +14,7 @@ function validateByteEncoding(encoding) {
         throw new RangeError(`Byte measurement requires a concrete encoding: ${encoding}`);
     }
 }
-function measureValue(value, encoding, maxBytes) {
+function measureValue(value, encoding, maxBytes, stopAtLimit = false) {
     let byteLength = 0;
     let prefixEnd = 0;
     for (const position of iterateCharacters(value)) {
@@ -24,6 +24,8 @@ function measureValue(value, encoding, maxBytes) {
         byteLength += size;
         if (byteLength <= maxBytes)
             prefixEnd = position.utf16Index + position.character.length;
+        if (stopAtLimit && byteLength >= maxBytes)
+            break;
     }
     return { byteLength, prefixEnd };
 }
@@ -36,10 +38,14 @@ export function truncateByBytes(value, maxBytes, encoding, options = {}) {
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
         throw new RangeError("maxBytes must be a non-negative safe integer");
     }
-    const { boundary = "grapheme" } = options;
+    const { boundary = "grapheme", validation = "all" } = options;
     if (boundary !== "grapheme" && boundary !== "code-point")
         throw new RangeError(`Unknown boundary: ${boundary}`);
-    const { prefixEnd } = measureValue(value, encoding, maxBytes);
+    if (validation !== "all" && validation !== "prefix")
+        throw new RangeError(`Unknown validation: ${validation}`);
+    if (validation === "prefix" && maxBytes === 0)
+        return "";
+    const { prefixEnd } = measureValue(value, encoding, maxBytes, validation === "prefix");
     if (prefixEnd === 0 || prefixEnd === value.length || boundary === "code-point")
         return value.slice(0, prefixEnd);
     // The containing cluster starts at the last grapheme boundary at or before prefixEnd.

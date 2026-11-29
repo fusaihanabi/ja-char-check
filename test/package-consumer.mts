@@ -3,7 +3,9 @@ import {
   findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
   truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
-import type { CharacterEncoding, CharacterIssue, CheckCharactersResult, EncodingFailureReason } from "ja-char-check"
+import type {
+  CharacterEncoding, CharacterIssue, CheckCharactersResult, EncodingFailureReason, TruncateOptions,
+} from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
 const result: CheckCharactersResult = checkCharacters("髙吉𠮷", { encoding })
@@ -20,6 +22,8 @@ if (isEncodable("髙", "shift_jis") || findUnsupportedChars("髙", encoding).len
 if (getByteLength("A髙", encoding) !== 3 || truncateByBytes("A髙", 2, encoding) !== "A") {
   throw new Error("Unexpected byte result")
 }
+const prefixOptions: TruncateOptions = { validation: "prefix" }
+if (truncateByBytes("A𠮷", 1, encoding, prefixOptions) !== "A") throw new Error("Unexpected prefix result")
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
 const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]

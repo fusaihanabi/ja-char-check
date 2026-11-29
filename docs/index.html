@@ -84,6 +84,7 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
               <p id="allowed-note" class="note">許可する文字を続けて入力します。空欄の場合はすべての文字を許可します。</p>
               <label class="checkbox"><input type="checkbox" id="reject-control"> 制御文字をエラーにする</label>
               <label class="checkbox"><input type="checkbox" id="code-point-boundary"> コードポイント境界で切り詰める</label>
+              <label class="checkbox"><input type="checkbox" id="prefix-validation"> バイト上限が確定したら切り詰めの検証を終了する</label>
             </details>
           </form>
         </section>
@@ -150,15 +151,15 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
     <section id="cdn" class="page-section docs-section" aria-labelledby="cdn-title">
       <div>
         <h2 id="cdn-title" class="section-title">CDN</h2>
-        <p>npm公開後は、unpkgやjsDelivrからブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
+        <p>0.3.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.2.0/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.2.0/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.3.0/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>

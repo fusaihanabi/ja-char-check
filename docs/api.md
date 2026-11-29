@@ -69,13 +69,19 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `getByteLength(value, encoding)` | `ByteEncoding` でのバイト数。BOMや終端の追加分は含めない。 |
 | `truncateByBytes(value, maxBytes, encoding, options?)` | 上限内に収まる最長の接頭辞。`maxBytes` は0以上の安全な整数。`boundary: "grapheme"` が既定で、`"code-point"` を指定するとコードポイント境界で切り詰める。 |
 
-バイト系APIは入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。`unicode` と `jis-x-0208` は所属判定用のため、バイト系APIへの指定は `RangeError` になります。書記素クラスタの分割には実行環境の `Intl.Segmenter` が必要です。上限内で入力全体を返せる場合や、空の接頭辞を返す場合、切り詰めに書記素分割は発生しません。
+`getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
+
+`truncateByBytes` に `validation: "prefix"` を指定すると、上限に達した時点、または次の変換可能な文字を加えると上限を超えると分かった時点で検証を終了します。残り容量があるうちに変換不可の文字に出会うと `CharacterEncodingError` が発生します。上限が `0` の場合は空文字列を返します。
+
+`boundary: "grapheme"` では、切り詰め位置が元の入力の書記素クラスタの途中にある場合、そのクラスタの先頭まで戻します。分割には実行環境の `Intl.Segmenter` が必要です。暫定の切り詰め位置が入力の先頭や末尾なら分割は発生しません。`unicode` と `jis-x-0208` をバイト系APIに指定した場合や、`boundary` や `validation` に未知の値を指定した場合は `RangeError` になります。
 
 ```ts
 import { CharacterEncodingError, truncateByBytes } from "ja-char-check"
 
 truncateByBytes("Aか\u3099", 4, "utf-8") // "A"
 truncateByBytes("Aか\u3099", 4, "utf-8", { boundary: "code-point" }) // "Aか"
+truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
+truncateByBytes("Aか\u3099", 3, "cp932", { validation: "prefix" }) // "A"
 
 try {
   truncateByBytes("A𠮷", 1, "cp932") // 上限外の「𠮷」で例外

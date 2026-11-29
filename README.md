@@ -6,9 +6,9 @@
 
 ## インストール
 
-npm公開後は `npm install ja-char-check` で導入できます。公開前に試す場合は、このリポジトリで `npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
+公開版は `npm install ja-char-check` で導入できます。このリポジトリの未公開版を試す場合は、`npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、npm公開後に `https://unpkg.com/ja-char-check@0.2.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.2.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、0.3.0のnpm公開後に `https://unpkg.com/ja-char-check@0.3.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
@@ -36,6 +36,12 @@ const result = checkCharacters("受付\n①", {
 `unicode` はUnicodeスカラー値、`jis-x-0208` は文字集合への所属を確認します。`utf-8`、`shift_jis`、`cp932`（別名 `windows-31j`）ではバイト数も計算できます。Shift_JISとCP932は別のマッピングを使います。判定では元のコードポイントへの往復を要求し、未対応文字や不正なサロゲートを含む入力のバイト測定では `CharacterEncodingError` が発生します。切り詰めは既定で書記素クラスタ境界を使います。書記素クラスタを扱う機能には `Intl.Segmenter` が必要です。
 
 バックスラッシュ `\`（U+005C）は、このライブラリの `shift_jis` では2バイト、`cp932` では1バイトです。連携先のエンコーダーが使うマッピングに合わせて判定プロファイルを選んでください。 [文字コードとマッピング](docs/mappings.md)
+
+固定長ファイルの項目に収まる先頭部分を取り出すには、`validation: "prefix"` を指定できます。上限に達するか、次の文字が収まらないと分かった時点で検証を打ち切ります。既定の `validation: "all"` は、切り捨てる範囲も検証します。 [バイト数のAPI](docs/api.md#文字数バイト数)
+
+```ts
+truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
+```
 
 ## 置換候補を表示して承認する
 
