@@ -68,6 +68,7 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `countGraphemeClusters(value)` | `Intl.Segmenter` による書記素クラスタ数。結合濁点やZWJで連結した絵文字は1クラスタになり得る。 |
 | `getByteLength(value, encoding)` | `ByteEncoding` でのバイト数。BOMや終端の追加分は含めない。 |
 | `truncateByBytes(value, maxBytes, encoding, options?)` | 上限内に収まる最長の接頭辞。`maxBytes` は0以上の安全な整数。`boundary: "grapheme"` が既定で、`"code-point"` を指定するとコードポイント境界で切り詰める。 |
+| `checkByteLimit(value, maxBytes, encoding, options?)` | `CheckByteLimitResult`。`truncateByBytes` と同じ上限・境界・検証範囲で判定し、出力候補とバイト数、または変換不可箇所を返す。 |
 
 `getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
 
@@ -88,6 +89,26 @@ try {
 } catch (error) {
   if (error instanceof CharacterEncodingError) console.log(error.issue.utf16Index) // 1
 }
+```
+
+`CheckByteLimitResult` は `status` で絞り込めます。
+
+| `status` | フィールド |
+| --- | --- |
+| `fits` | 入力全体の `value` と `byteLength`。空の入力も含む。 |
+| `truncated` | 切り詰め後の `value` とその `byteLength`。入力があり、結果が空文字列になる場合も含む。 |
+| `encoding_error` | 検証範囲内の最初の `EncodingIssue` を `issue` に格納。位置は元の入力上の値。 |
+
+`checkByteLimit` の `validation` は既定で `"all"` です。`"prefix"` を指定すると `truncateByBytes` と同じ条件で検証が終了します。不正な引数には `RangeError` が発生します。
+
+```ts
+import { checkByteLimit } from "ja-char-check"
+
+const result = checkByteLimit("A𠮷", 1, "cp932")
+if (result.status === "encoding_error") console.log(result.issue.utf16Index) // 1
+
+checkByteLimit("A𠮷", 1, "cp932", { validation: "prefix" })
+// { status: "truncated", value: "A", byteLength: 1 }
 ```
 
 ## 置換支援

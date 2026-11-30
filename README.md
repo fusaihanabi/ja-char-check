@@ -8,13 +8,13 @@
 
 公開版は `npm install ja-char-check` で導入できます。このリポジトリの未公開版を試す場合は、`npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、0.3.0のnpm公開後に `https://unpkg.com/ja-char-check@0.3.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、0.4.0のnpm公開後に `https://unpkg.com/ja-char-check@0.4.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.4.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
 ```ts
 import {
-  checkCharacters, findUnsupportedChars, getByteLength, isEncodable, truncateByBytes,
+  checkByteLimit, checkCharacters, findUnsupportedChars, getByteLength, isEncodable, truncateByBytes,
 } from "ja-char-check"
 
 isEncodable("髙橋", "shift_jis") // false
@@ -41,6 +41,13 @@ const result = checkCharacters("受付\n①", {
 
 ```ts
 truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
+```
+
+切り詰めを適用する前に出力候補を確認するには、`checkByteLimit` を使います。結果の `status` は `fits`（上限内）、`truncated`（切り詰め）、`encoding_error`（変換不可）のいずれかです。 [戻り値の仕様](docs/api.md#文字数バイト数)
+
+```ts
+checkByteLimit("A漢", 2, "cp932")
+// { status: "truncated", value: "A", byteLength: 1 }
 ```
 
 ## 置換候補を表示して承認する

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+
+- Add `checkByteLimit` and `CheckByteLimitResult` for fixed-width fields. The result distinguishes input that fits, a truncated candidate with its byte length, and a position-aware encoding error.
+- Show the original byte count and the byte limit result separately in the demo.
+
 ## 0.3.0 — Unreleased
 
 - Add opt-in `validation: "prefix"` to `truncateByBytes` for fixed-width fields. It stops validating once the byte limit is reached or the next encodable character exceeds the limit. The default still validates the full input.

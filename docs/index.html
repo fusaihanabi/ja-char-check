@@ -96,7 +96,7 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
             <div><dt>コードポイント</dt><dd id="points">—</dd></div>
             <div><dt>UTF-16コードユニット</dt><dd id="units">—</dd></div>
             <div><dt>書記素クラスタ</dt><dd id="graphemes">—</dd></div>
-            <div><dt>バイト数</dt><dd id="bytes">—</dd></div>
+            <div><dt>元入力のバイト数</dt><dd id="bytes">—</dd></div>
           </dl>
           <label for="prefix">上限内の文字列</label>
           <textarea id="prefix" rows="3" readonly aria-describedby="prefix-note"></textarea>
@@ -144,6 +144,7 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
         <div><dt><code>checkCharacters</code> / <code>classifyCharacter</code></dt><dd>制御文字・拡張文字などを分類し、許可文字を検査</dd></div>
         <div><dt><code>getCharacterCounts</code> / <code>countGraphemeClusters</code></dt><dd>コードポイント数、UTF-16コードユニット数、書記素クラスタ数を取得</dd></div>
         <div><dt><code>getByteLength</code> / <code>truncateByBytes</code></dt><dd>バイト数を測り、上限内の文字列を取得</dd></div>
+        <div><dt><code>checkByteLimit</code></dt><dd>上限内・切り詰め・変換不可を判定し、出力候補のバイト数や変換不可箇所を取得</dd></div>
         <div><dt><code>suggestReplacements</code> / <code>applyReplacements</code></dt><dd>置換候補の根拠を取得し、承認した候補を適用</dd></div>
       </dl>
     </section>
@@ -151,15 +152,15 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
     <section id="cdn" class="page-section docs-section" aria-labelledby="cdn-title">
       <div>
         <h2 id="cdn-title" class="section-title">CDN</h2>
-        <p>0.3.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
+        <p>0.4.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.4.0/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.3.0/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.4.0/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>

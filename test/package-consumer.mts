@@ -1,10 +1,11 @@
 import {
-  applyReplacements, checkCharacters, classifyCharacter, countGraphemeClusters,
+  applyReplacements, checkByteLimit, checkCharacters, classifyCharacter, countGraphemeClusters,
   findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
   truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
 import type {
-  CharacterEncoding, CharacterIssue, CheckCharactersResult, EncodingFailureReason, TruncateOptions,
+  CharacterEncoding, CharacterIssue, CheckByteLimitResult, CheckCharactersResult, EncodingFailureReason,
+  TruncateOptions,
 } from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
@@ -24,6 +25,14 @@ if (getByteLength("A髙", encoding) !== 3 || truncateByBytes("A髙", 2, encoding
 }
 const prefixOptions: TruncateOptions = { validation: "prefix" }
 if (truncateByBytes("A𠮷", 1, encoding, prefixOptions) !== "A") throw new Error("Unexpected prefix result")
+const byteLimit: CheckByteLimitResult = checkByteLimit("A𠮷", 1, encoding, prefixOptions)
+if (byteLimit.status !== "truncated" || byteLimit.value !== "A" || byteLimit.byteLength !== 1) {
+  throw new Error("Unexpected byte limit result")
+}
+const byteIssue: CheckByteLimitResult = checkByteLimit("A𠮷", 1, encoding)
+if (byteIssue.status !== "encoding_error" || byteIssue.issue.utf16Index !== 1) {
+  throw new Error("Unexpected byte limit issue")
+}
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
 const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]

@@ -8,13 +8,13 @@ TypeScript checks for Japanese character repertoires, encoding compatibility, an
 
 Install a published version with `npm install ja-char-check`. To try an unreleased version from this repository, run `npm ci`, `npm run build`, and `npm pack`, then install the resulting `.tgz` in your project.
 
-Once 0.3.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.3.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.3.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+Once 0.4.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.4.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.4.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
 
 ## Usage
 
 ```ts
 import {
-  checkCharacters, getByteLength, isEncodable, truncateByBytes,
+  checkByteLimit, checkCharacters, getByteLength, isEncodable, truncateByBytes,
   suggestReplacements, applyReplacements,
 } from "ja-char-check"
 
@@ -48,6 +48,13 @@ For a fixed-width field, set `validation: "prefix"` to stop checking when the by
 
 ```ts
 truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
+```
+
+Use `checkByteLimit` to preview the output before applying a truncation. The result has a `status` of `fits`, `truncated`, or `encoding_error`. [Result details](docs/api.md#文字数バイト数)
+
+```ts
+checkByteLimit("A漢", 2, "cp932")
+// { status: "truncated", value: "A", byteLength: 1 }
 ```
 
 Character positions are zero-based UTF-16 offsets and code-point indices. Replacements require per-occurrence approval and are limited to documented legacy mapping variants and selected Unicode compatibility forms. Name and place-name ideographs are preserved.

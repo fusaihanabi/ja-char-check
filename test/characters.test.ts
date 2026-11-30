@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  applyReplacements, CharacterEncodingError, checkCharacters, classifyCharacter,
+  applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, classifyCharacter,
   countGraphemeClusters, findUnsupportedChars, getByteLength, getCharacterCounts,
   isEncodable, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
@@ -255,6 +255,52 @@ describe("character counts and byte boundaries", () => {
 
   it("rejects a repertoire without a concrete byte encoding at runtime", () => {
     expect(() => getByteLength("", "jis-x-0208" as ByteEncoding)).toThrow(RangeError)
+  })
+})
+
+describe("byte limit results", () => {
+  it("reports the original value and its byte length when it fits", () => {
+    expect(checkByteLimit("A漢", 3, "cp932")).toEqual({ status: "fits", value: "A漢", byteLength: 3 })
+    expect(checkByteLimit("", 0, "cp932")).toEqual({ status: "fits", value: "", byteLength: 0 })
+  })
+
+  it("reports the retained byte length even when the field has room left", () => {
+    expect(checkByteLimit("A漢", 2, "cp932")).toEqual({ status: "truncated", value: "A", byteLength: 1 })
+    expect(checkByteLimit("漢", 0, "cp932")).toEqual({ status: "truncated", value: "", byteLength: 0 })
+    expect(checkByteLimit("𠮷", 0, "cp932", { validation: "prefix" }))
+      .toEqual({ status: "truncated", value: "", byteLength: 0 })
+  })
+
+  it("measures the result after adjusting to the requested boundary", () => {
+    const input = "Aか\u3099"
+    expect(checkByteLimit(input, 4, "utf-8")).toEqual({ status: "truncated", value: "A", byteLength: 1 })
+    expect(checkByteLimit(input, 4, "utf-8", { boundary: "code-point" }))
+      .toEqual({ status: "truncated", value: "Aか", byteLength: 4 })
+    expect(checkByteLimit(input, 3, "cp932", { validation: "prefix" }))
+      .toEqual({ status: "truncated", value: "A", byteLength: 1 })
+  })
+
+  it("reports the first encoding issue within the selected validation range", () => {
+    const input = "A𠮷"
+    const failure = { status: "encoding_error", issue: {
+      character: "𠮷", codePoint: 0x20bb7, utf16Index: 1, codePointIndex: 1,
+      reason: "unsupported_character", encoding: "cp932", severity: "error",
+    } }
+    expect(checkByteLimit(input, 1, "cp932")).toEqual(failure)
+    expect(checkByteLimit(input, 1, "cp932", { validation: "prefix" }))
+      .toEqual({ status: "truncated", value: "A", byteLength: 1 })
+    expect(checkByteLimit(input, 2, "cp932", { validation: "prefix" })).toEqual(failure)
+    expect(checkByteLimit("😀\uD800", 5, "utf-8")).toEqual({ status: "encoding_error", issue: {
+      character: "\uD800", codePoint: 0xd800, utf16Index: 2, codePointIndex: 1,
+      reason: "invalid_surrogate", encoding: "utf-8", severity: "error",
+    } })
+  })
+
+  it("throws for invalid arguments", () => {
+    expect(() => checkByteLimit("", -1, "utf-8")).toThrow(RangeError)
+    expect(() => checkByteLimit("", 0, "unicode" as ByteEncoding)).toThrow(RangeError)
+    expect(() => checkByteLimit("", 0, "utf-8", { validation: "unknown" as TruncateOptions["validation"] }))
+      .toThrow(RangeError)
   })
 })
 

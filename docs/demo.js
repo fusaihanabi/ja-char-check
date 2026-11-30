@@ -1,6 +1,6 @@
 import {
-  applyReplacements, CharacterEncodingError, checkCharacters, countGraphemeClusters,
-  getByteLength, getCharacterCounts, suggestReplacements, truncateByBytes,
+  applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, countGraphemeClusters,
+  getByteLength, getCharacterCounts, suggestReplacements,
 } from "./lib/index.js"
 
 const input = document.querySelector("#input")
@@ -38,8 +38,15 @@ function codeLabel(codePoint) {
   return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
 }
 
-function showByteIssue({ utf16Index, codePoint, reason }) {
-  prefixNote.textContent = `UTF-16位置 ${utf16Index} の ${codeLabel(codePoint)} が${reasons[reason]}のため計算できません。`
+function showByteIssue({ utf16Index, character, codePoint, encoding, reason }) {
+  const code = codeLabel(codePoint)
+  if (reason === "unsupported_character") {
+    const label = /[\p{C}\p{Z}]/u.test(character) ? code : `「${character}」（${code}）`
+    const encodingLabel = encoding === "shift_jis" ? "Shift_JIS" : encoding.toUpperCase()
+    prefixNote.textContent = `UTF-16位置 ${utf16Index} の${label}が${encodingLabel}で表現できません。`
+    return
+  }
+  prefixNote.textContent = `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
 }
 
 function renderBytes(value, encoding) {
@@ -59,10 +66,6 @@ function renderBytes(value, encoding) {
     byteOutput.textContent = getByteLength(value, encoding)
   } catch (error) {
     if (!(error instanceof CharacterEncodingError)) throw error
-    if (validation === "all") {
-      showByteIssue(error.issue)
-      return
-    }
   }
   const limit = limitControl.valueAsNumber
   if (!Number.isSafeInteger(limit) || limit < 0) {
@@ -74,15 +77,14 @@ function renderBytes(value, encoding) {
     return
   }
   const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
-  try {
-    prefix.value = truncateByBytes(value, limit, encoding, { boundary, validation })
-  } catch (error) {
-    if (!(error instanceof CharacterEncodingError)) throw error
-    showByteIssue(error.issue)
+  const result = checkByteLimit(value, limit, encoding, { boundary, validation })
+  if (result.status === "encoding_error") {
+    showByteIssue(result.issue)
     return
   }
-  const bytes = getByteLength(prefix.value, encoding)
-  prefixNote.textContent = `${bytes} / ${limit} バイト${prefix.value === value ? "" : "（上限で切り詰め）"}`
+  prefix.value = result.value
+  const label = result.status === "fits" ? "上限内" : "切り詰め"
+  prefixNote.textContent = `${result.byteLength} / ${limit} バイト（${label}）`
 }
 
 function renderFindings(result, value, encoding) {
