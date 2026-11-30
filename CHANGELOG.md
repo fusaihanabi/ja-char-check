@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0 — Unreleased
+
+- Add `formatByteRecord` for assembling fixed-width fields in order, with planned byte offsets and all field diagnostics.
+- Add a two-field record example to the demo.
+
 ## 0.6.0 — Unreleased
 
 - Add `formatByteField` with full-input encoding validation, byte-width padding, and opt-in truncation. Field results report formatting, truncation, overflow, or an encoding issue.

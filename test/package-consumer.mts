@@ -1,11 +1,12 @@
 import {
   applyReplacements, checkByteLimit, checkCharacters, classifyCharacter, countGraphemeClusters,
-  findUnsupportedChars, formatByteField, getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
-  truncateByBytes, CharacterEncodingError,
+  findUnsupportedChars, formatByteField, formatByteRecord, getByteLength, getCharacterCounts,
+  isEncodable, padToByteLength, suggestReplacements, truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
 import type {
   CharacterEncoding, CharacterIssue, CheckByteLimitResult, CheckCharactersResult, EncodingFailureReason,
-  FormatByteFieldOptions, FormatByteFieldResult, PadOptions, TruncateOptions,
+  FormatByteFieldOptions, FormatByteFieldResult, FormatByteRecordField, FormatByteRecordFieldResult,
+  FormatByteRecordResult, PadOptions, TruncateOptions,
 } from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
@@ -40,6 +41,15 @@ const fieldOptions: FormatByteFieldOptions = { overflow: "truncate", side: "star
 const field: FormatByteFieldResult = formatByteField("A髙", 2, encoding, fieldOptions)
 if (field.status !== "truncated" || field.value !== "0A" || field.inputByteLength !== 3 || field.paddingBytes !== 1) {
   throw new Error("Unexpected field formatting result")
+}
+const recordFields: readonly FormatByteRecordField[] = [
+  { name: "name", value: "A髙", targetBytes: 4 },
+  { name: "number", value: "42", targetBytes: 4, options: padOptions },
+]
+const record: FormatByteRecordResult = formatByteRecord(recordFields, encoding)
+const lastField: FormatByteRecordFieldResult = record.fields[1]
+if (record.status !== "formatted" || record.value !== "A髙 0042" || record.byteLength !== 8 || lastField.byteOffset !== 4) {
+  throw new Error("Unexpected record formatting result")
 }
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, classifyCharacter,
-  countGraphemeClusters, findUnsupportedChars, formatByteField, getByteLength, getCharacterCounts,
+  countGraphemeClusters, findUnsupportedChars, formatByteField, formatByteRecord, getByteLength, getCharacterCounts,
   isEncodable, padToByteLength, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
 import type { ByteEncoding, CharacterEncoding, FormatByteFieldOptions, PadOptions, TruncateOptions } from "../src/index.js"
@@ -408,6 +408,81 @@ describe("fixed byte field formatting", () => {
     expect(() => formatByteField("", 0, "cp932", { overflow: "ignore" as FormatByteFieldOptions["overflow"] }))
       .toThrow(RangeError)
     expect(() => formatByteField("", 0, "cp932", { boundary: "word" as FormatByteFieldOptions["boundary"] }))
+      .toThrow(RangeError)
+  })
+})
+
+describe("fixed byte record formatting", () => {
+  it("joins fields in order and uses their encoded widths for offsets", () => {
+    const record = formatByteRecord([
+      { name: "name", value: "A漢", targetBytes: 4 },
+      { name: "number", value: "42", targetBytes: 4, options: { side: "start", fill: "0" } },
+    ], "cp932")
+    expect(record).toEqual({ status: "formatted", value: "A漢 0042", byteLength: 8, fields: [
+      { name: "name", fieldIndex: 0, byteOffset: 0, targetBytes: 4,
+        result: { status: "formatted", value: "A漢 ", inputByteLength: 3, paddingBytes: 1 } },
+      { name: "number", fieldIndex: 1, byteOffset: 4, targetBytes: 4,
+        result: { status: "formatted", value: "0042", inputByteLength: 2, paddingBytes: 2 } },
+    ] })
+  })
+
+  it("reports truncation when at least one field opts in and is shortened", () => {
+    expect(formatByteRecord([
+      { name: "name", value: "A漢", targetBytes: 2, options: { overflow: "truncate" } },
+      { name: "number", value: "42", targetBytes: 2 },
+    ], "cp932")).toEqual({ status: "truncated", value: "A 42", byteLength: 4, fields: [
+      { name: "name", fieldIndex: 0, byteOffset: 0, targetBytes: 2,
+        result: { status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1 } },
+      { name: "number", fieldIndex: 1, byteOffset: 2, targetBytes: 2,
+        result: { status: "formatted", value: "42", inputByteLength: 2, paddingBytes: 0 } },
+    ] })
+  })
+
+  it("collects errors and later successful results at their planned offsets", () => {
+    const encodingIssue = findUnsupportedChars("A𠮷", "cp932")[0]
+    expect(formatByteRecord([
+      { name: "field", value: "A漢", targetBytes: 2 },
+      { name: "field", value: "A𠮷", targetBytes: 4, options: { overflow: "truncate" } },
+      { name: "field", value: "123", targetBytes: 2, options: { overflow: "truncate" } },
+    ], "cp932")).toEqual({ status: "field_error", targetBytes: 8, fields: [
+      { name: "field", fieldIndex: 0, byteOffset: 0, targetBytes: 2,
+        result: { status: "overflow", inputByteLength: 3, targetBytes: 2 } },
+      { name: "field", fieldIndex: 1, byteOffset: 2, targetBytes: 4,
+        result: { status: "encoding_error", issue: encodingIssue } },
+      { name: "field", fieldIndex: 2, byteOffset: 6, targetBytes: 2,
+        result: { status: "truncated", value: "12", inputByteLength: 3, paddingBytes: 0 } },
+    ] })
+  })
+
+  it("accepts an empty record and a field of width zero", () => {
+    expect(formatByteRecord([], "utf-8")).toEqual({ status: "formatted", value: "", byteLength: 0, fields: [] })
+    const record = formatByteRecord([
+      { name: "discard", value: "A", targetBytes: 0, options: { overflow: "truncate" } },
+      { name: "next", value: "漢", targetBytes: 3 },
+    ], "utf-8")
+    expect(record).toMatchObject({ status: "truncated", value: "漢", byteLength: 3 })
+    expect(record.fields.map(({ byteOffset }) => byteOffset)).toEqual([0, 0])
+  })
+
+  it("rejects layouts whose combined width exceeds the safe integer limit before formatting", () => {
+    const huge = { name: "huge", value: "", targetBytes: Number.MAX_SAFE_INTEGER }
+    expect(() => formatByteRecord([huge, { name: "more", value: "A", targetBytes: 1 }], "cp932"))
+      .toThrow("Total record width must be a safe integer")
+    const record = formatByteRecord([
+      { ...huge, value: "𠮷" }, { name: "empty", value: "", targetBytes: 0 },
+    ], "cp932")
+    expect(record).toMatchObject({ status: "field_error", targetBytes: Number.MAX_SAFE_INTEGER })
+    expect(record.fields[1].byteOffset).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
+  it("throws for invalid field settings and invalid encodings", () => {
+    expect(() => formatByteRecord([], "unicode" as ByteEncoding)).toThrow(RangeError)
+    expect(() => formatByteRecord([{ name: "bad", value: "A", targetBytes: -1 }], "utf-8")).toThrow(RangeError)
+    expect(() => formatByteRecord([
+      { name: "overflow", value: "A", targetBytes: 0 },
+      { name: "bad fill", value: "", targetBytes: 0, options: { fill: "漢" } },
+    ], "utf-8")).toThrow(RangeError)
+    expect(() => Reflect.apply(formatByteRecord, undefined, [[{ name: "bad", value: 7, targetBytes: 1 }], "utf-8"]))
       .toThrow(RangeError)
   })
 })

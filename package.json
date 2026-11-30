@@ -1,6 +1,6 @@
 {
   "name": "ja-char-check",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Tiny TypeScript utilities for Japanese character checks and legacy encoding byte limits.",
   "type": "module",
   "exports": {

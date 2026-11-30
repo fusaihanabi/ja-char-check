@@ -8,13 +8,13 @@
 
 公開版は `npm install ja-char-check` で導入できます。このリポジトリの未公開版を試す場合は、`npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、0.6.0のnpm公開後に `https://unpkg.com/ja-char-check@0.6.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.6.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、0.7.0のnpm公開後に `https://unpkg.com/ja-char-check@0.7.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.7.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
 ```ts
 import {
-  checkByteLimit, checkCharacters, findUnsupportedChars, formatByteField,
+  checkByteLimit, checkCharacters, findUnsupportedChars, formatByteField, formatByteRecord,
   getByteLength, isEncodable, padToByteLength, truncateByBytes,
 } from "ja-char-check"
 
@@ -63,6 +63,17 @@ padToByteLength("42", 6, "cp932", { side: "start", fill: "0" }) // "000042"
 ```ts
 formatByteField("A漢", 2, "cp932", { overflow: "truncate" })
 // { status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1 }
+```
+
+`formatByteRecord` は、固定長フィールドを定義した順に整形します。各項目の開始バイト位置と診断を返し、全項目が指定幅に揃うとレコード文字列も返します。 [固定長レコードの仕様](docs/api.md#固定長レコードを整形する)
+
+```ts
+const record = formatByteRecord([
+  { name: "氏名", value: "A漢", targetBytes: 4 },
+  { name: "番号", value: "42", targetBytes: 4, options: { side: "start", fill: "0" } },
+], "cp932")
+
+if (record.status === "formatted") console.log(record.value) // "A漢 0042"
 ```
 
 ## 置換候補を表示して承認する

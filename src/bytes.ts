@@ -119,8 +119,7 @@ export interface PadOptions {
   fill?: string
 }
 
-function validateTargetBytes(targetBytes: number, encoding: ByteEncoding): void {
-  validateByteEncoding(encoding)
+function validateTargetBytes(targetBytes: number): void {
   if (!Number.isSafeInteger(targetBytes) || targetBytes < 0) {
     throw new RangeError("targetBytes must be a non-negative safe integer")
   }
@@ -144,7 +143,8 @@ function addPadding(value: string, paddingBytes: number, { side, fill }: Require
 export function padToByteLength(
   value: string, targetBytes: number, encoding: ByteEncoding, options: PadOptions = {},
 ): string {
-  validateTargetBytes(targetBytes, encoding)
+  validateByteEncoding(encoding)
+  validateTargetBytes(targetBytes)
   const padding = validatePaddingOptions(options, encoding)
   const { byteLength } = measureValue(value, encoding, Infinity)
   if (byteLength > targetBytes) {
@@ -167,7 +167,8 @@ export type FormatByteFieldResult =
 export function formatByteField(
   value: string, targetBytes: number, encoding: ByteEncoding, options: FormatByteFieldOptions = {},
 ): FormatByteFieldResult {
-  validateTargetBytes(targetBytes, encoding)
+  validateByteEncoding(encoding)
+  validateTargetBytes(targetBytes)
   const { overflow = "error", boundary = "grapheme" } = options
   if (overflow !== "error" && overflow !== "truncate") throw new RangeError(`Unknown overflow: ${overflow}`)
   validateBoundary(boundary)
@@ -192,4 +193,64 @@ export function formatByteField(
     if (!(error instanceof CharacterEncodingError)) throw error
     return { status: "encoding_error", issue: error.issue }
   }
+}
+
+export interface FormatByteRecordField {
+  name: string
+  value: string
+  targetBytes: number
+  options?: FormatByteFieldOptions
+}
+
+export interface FormatByteRecordFieldResult {
+  name: string
+  fieldIndex: number
+  byteOffset: number
+  targetBytes: number
+  result: FormatByteFieldResult
+}
+
+export type FormatByteRecordResult =
+  | { status: "formatted"; value: string; byteLength: number; fields: FormatByteRecordFieldResult[] }
+  | { status: "truncated"; value: string; byteLength: number; fields: FormatByteRecordFieldResult[] }
+  | { status: "field_error"; targetBytes: number; fields: FormatByteRecordFieldResult[] }
+
+export function formatByteRecord(fields: readonly FormatByteRecordField[], encoding: ByteEncoding): FormatByteRecordResult {
+  validateByteEncoding(encoding)
+  if (!Array.isArray(fields)) throw new RangeError("fields must be an array")
+
+  // Validate the layout before formatting any fields or allocating padding.
+  let totalBytes = 0
+  for (const field of fields) {
+    if (!field || typeof field.name !== "string" || typeof field.value !== "string") {
+      throw new RangeError("Each field must have a string name and value")
+    }
+    validateTargetBytes(field.targetBytes)
+    const { options } = field
+    if (options !== undefined && (options === null || typeof options !== "object" || Array.isArray(options))) {
+      throw new RangeError("Field options must be an object")
+    }
+    totalBytes += field.targetBytes
+    if (!Number.isSafeInteger(totalBytes)) throw new RangeError("Total record width must be a safe integer")
+  }
+
+  const fieldResults: FormatByteRecordFieldResult[] = []
+  const parts: string[] = []
+  let byteOffset = 0
+  let status: FormatByteRecordResult["status"] = "formatted"
+  for (const [fieldIndex, { name, value, targetBytes, options }] of fields.entries()) {
+    const result = formatByteField(value, targetBytes, encoding, options)
+    fieldResults.push({ name, fieldIndex, byteOffset, targetBytes, result })
+    byteOffset += targetBytes
+
+    if (result.status === "overflow" || result.status === "encoding_error") {
+      status = "field_error"
+      continue
+    }
+    parts.push(result.value)
+    if (result.status === "truncated" && status === "formatted") status = "truncated"
+  }
+
+  if (status === "field_error") return { status, targetBytes: totalBytes, fields: fieldResults }
+  return { status, value: parts.join(""), byteLength: totalBytes, fields: fieldResults }
 }

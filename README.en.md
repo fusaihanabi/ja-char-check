@@ -8,13 +8,14 @@ TypeScript checks for Japanese character repertoires, encoding compatibility, an
 
 Install a published version with `npm install ja-char-check`. To try an unreleased version from this repository, run `npm ci`, `npm run build`, and `npm pack`, then install the resulting `.tgz` in your project.
 
-Once 0.6.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.6.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.6.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+Once 0.7.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.7.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.7.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
 
 ## Usage
 
 ```ts
 import {
-  checkByteLimit, checkCharacters, formatByteField, getByteLength, isEncodable, padToByteLength, truncateByBytes,
+  checkByteLimit, checkCharacters, formatByteField, formatByteRecord,
+  getByteLength, isEncodable, padToByteLength, truncateByBytes,
   suggestReplacements, applyReplacements,
 } from "ja-char-check"
 
@@ -69,6 +70,17 @@ Use `formatByteField` to validate and format a fixed-width field in one call. It
 ```ts
 formatByteField("A漢", 2, "cp932", { overflow: "truncate" })
 // { status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1 }
+```
+
+Use `formatByteRecord` for ordered fixed-width fields. It reports their starting byte offsets and individual results. When every field reaches its target width, it also returns the record string. [Fixed-width record details](docs/api.md#固定長レコードを整形する)
+
+```ts
+const record = formatByteRecord([
+  { name: "name", value: "A漢", targetBytes: 4 },
+  { name: "number", value: "42", targetBytes: 4, options: { side: "start", fill: "0" } },
+], "cp932")
+
+if (record.status === "formatted") console.log(record.value) // "A漢 0042"
 ```
 
 Character positions are zero-based UTF-16 offsets and code-point indices. Replacements require per-occurrence approval and are limited to documented legacy mapping variants and selected Unicode compatibility forms. Name and place-name ideographs are preserved.

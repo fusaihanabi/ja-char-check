@@ -1,6 +1,6 @@
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, countGraphemeClusters,
-  formatByteField, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
+  formatByteField, formatByteRecord, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
 } from "./lib/index.js"
 
 const input = document.querySelector("#input")
@@ -22,6 +22,16 @@ const rejectControl = document.querySelector("#reject-control")
 const codePointBoundary = document.querySelector("#code-point-boundary")
 const prefixValidation = document.querySelector("#prefix-validation")
 const boundaryHelp = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
+const recordDemo = document.querySelector("#record-demo")
+const recordRows = document.querySelector("#record-fields")
+const recordValue = document.querySelector("#record-value")
+const recordNote = document.querySelector("#record-note")
+const recordInputs = [
+  { name: "氏名", input: document.querySelector("#record-name"),
+    truncation: document.querySelector("#record-name-truncation"), padding: {} },
+  { name: "番号", input: document.querySelector("#record-number"),
+    truncation: document.querySelector("#record-number-truncation"), padding: { side: "start", fill: "0" } },
+]
 
 const examples = {
   legacy: "髙橋・﨑田・𠮷野\n① Ⅰ 〜 ～ ¥ \\ ｶﾞ",
@@ -58,6 +68,10 @@ function describeByteIssue({ utf16Index, character, codePoint, encoding, reason 
   return `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
 }
 
+function describeFieldOverflow({ inputByteLength, targetBytes }) {
+  return `元入力は${inputByteLength}バイトで、指定幅${targetBytes}バイトを超えています。`
+}
+
 function renderByteField(value, encoding, limit, boundary) {
   const side = padSide.value
   const fill = padFill.value
@@ -82,7 +96,7 @@ function renderByteField(value, encoding, limit, boundary) {
     return
   }
   if (result.status === "overflow") {
-    paddedNote.textContent = `元入力は${result.inputByteLength}バイトで、指定幅${result.targetBytes}バイトを超えています。`
+    paddedNote.textContent = describeFieldOverflow(result)
     return
   }
 
@@ -142,6 +156,61 @@ function renderBytes(value, encoding) {
   prefix.value = result.value
   const label = result.status === "fits" ? "上限内" : "切り詰め"
   prefixNote.textContent = `${result.byteLength} / ${limit} バイト（${label}）`
+}
+
+function renderByteRecord(encoding) {
+  const membershipOnly = encoding === "unicode" || encoding === "jis-x-0208"
+  for (const { input, truncation } of recordInputs) {
+    input.disabled = membershipOnly
+    truncation.disabled = membershipOnly
+  }
+  recordRows.replaceChildren()
+  recordValue.value = ""
+  if (membershipOnly) {
+    recordNote.textContent = "レコードの整形にはUTF-8、Shift_JIS、CP932のいずれかを選択してください。"
+    return
+  }
+
+  const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
+  const fields = recordInputs.map(({ name, input, truncation, padding }) => ({
+    name, value: input.value, targetBytes: 4,
+    options: { ...padding, boundary, overflow: truncation.checked ? "truncate" : "error" },
+  }))
+  let record
+  try {
+    record = formatByteRecord(fields, encoding)
+  } catch (error) {
+    if (boundary !== "grapheme" || typeof Intl.Segmenter === "function") throw error
+    recordNote.textContent = boundaryHelp
+    return
+  }
+
+  const fragment = document.createDocumentFragment()
+  for (const { name, targetBytes, byteOffset, result } of record.fields) {
+    const row = fragment.appendChild(document.createElement("tr"))
+    const title = row.appendChild(document.createElement("th"))
+    title.scope = "row"
+    title.textContent = name
+    row.insertCell().textContent = targetBytes
+    row.insertCell().textContent = byteOffset
+    const output = row.insertCell()
+    if (result.status === "encoding_error") {
+      output.textContent = describeByteIssue(result.issue)
+    } else if (result.status === "overflow") {
+      output.textContent = describeFieldOverflow(result)
+    } else {
+      output.appendChild(document.createElement("code")).textContent = result.value
+      if (result.status === "truncated") output.append("（切り詰め）")
+    }
+  }
+  recordRows.replaceChildren(fragment)
+  if (record.status === "field_error") {
+    recordNote.textContent = `指定幅 ${record.targetBytes} バイト。整形できない項目があります。`
+    return
+  }
+  recordValue.value = record.value
+  recordNote.textContent = record.status === "truncated"
+    ? `${record.byteLength} バイト（切り詰めあり）` : `${record.byteLength} バイト`
 }
 
 function renderFindings(result, value, encoding) {
@@ -232,11 +301,13 @@ function render() {
   document.querySelector("#graphemes").textContent = typeof Intl.Segmenter === "function" ? countGraphemeClusters(value) : "—"
   renderBytes(value, encoding)
   renderFindings(result, value, encoding)
+  renderByteRecord(encoding)
 }
 
 form.addEventListener("input", render)
 form.addEventListener("submit", (event) => event.preventDefault())
 byteField.addEventListener("input", render)
+recordDemo.addEventListener("input", () => renderByteRecord(encodingControl.value))
 for (const button of document.querySelectorAll("[data-sample]")) {
   button.addEventListener("click", () => {
     input.value = examples[button.dataset.sample]

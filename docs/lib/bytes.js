@@ -84,8 +84,7 @@ export function checkByteLimit(value, maxBytes, encoding, options = {}) {
         return { status: "encoding_error", issue: error.issue };
     }
 }
-function validateTargetBytes(targetBytes, encoding) {
-    validateByteEncoding(encoding);
+function validateTargetBytes(targetBytes) {
     if (!Number.isSafeInteger(targetBytes) || targetBytes < 0) {
         throw new RangeError("targetBytes must be a non-negative safe integer");
     }
@@ -105,7 +104,8 @@ function addPadding(value, paddingBytes, { side, fill }) {
     return side === "start" ? padding + value : value + padding;
 }
 export function padToByteLength(value, targetBytes, encoding, options = {}) {
-    validateTargetBytes(targetBytes, encoding);
+    validateByteEncoding(encoding);
+    validateTargetBytes(targetBytes);
     const padding = validatePaddingOptions(options, encoding);
     const { byteLength } = measureValue(value, encoding, Infinity);
     if (byteLength > targetBytes) {
@@ -114,7 +114,8 @@ export function padToByteLength(value, targetBytes, encoding, options = {}) {
     return addPadding(value, targetBytes - byteLength, padding);
 }
 export function formatByteField(value, targetBytes, encoding, options = {}) {
-    validateTargetBytes(targetBytes, encoding);
+    validateByteEncoding(encoding);
+    validateTargetBytes(targetBytes);
     const { overflow = "error", boundary = "grapheme" } = options;
     if (overflow !== "error" && overflow !== "truncate")
         throw new RangeError(`Unknown overflow: ${overflow}`);
@@ -140,4 +141,43 @@ export function formatByteField(value, targetBytes, encoding, options = {}) {
             throw error;
         return { status: "encoding_error", issue: error.issue };
     }
+}
+export function formatByteRecord(fields, encoding) {
+    validateByteEncoding(encoding);
+    if (!Array.isArray(fields))
+        throw new RangeError("fields must be an array");
+    // Validate the layout before formatting any fields or allocating padding.
+    let totalBytes = 0;
+    for (const field of fields) {
+        if (!field || typeof field.name !== "string" || typeof field.value !== "string") {
+            throw new RangeError("Each field must have a string name and value");
+        }
+        validateTargetBytes(field.targetBytes);
+        const { options } = field;
+        if (options !== undefined && (options === null || typeof options !== "object" || Array.isArray(options))) {
+            throw new RangeError("Field options must be an object");
+        }
+        totalBytes += field.targetBytes;
+        if (!Number.isSafeInteger(totalBytes))
+            throw new RangeError("Total record width must be a safe integer");
+    }
+    const fieldResults = [];
+    const parts = [];
+    let byteOffset = 0;
+    let status = "formatted";
+    for (const [fieldIndex, { name, value, targetBytes, options }] of fields.entries()) {
+        const result = formatByteField(value, targetBytes, encoding, options);
+        fieldResults.push({ name, fieldIndex, byteOffset, targetBytes, result });
+        byteOffset += targetBytes;
+        if (result.status === "overflow" || result.status === "encoding_error") {
+            status = "field_error";
+            continue;
+        }
+        parts.push(result.value);
+        if (result.status === "truncated" && status === "formatted")
+            status = "truncated";
+    }
+    if (status === "field_error")
+        return { status, targetBytes: totalBytes, fields: fieldResults };
+    return { status, value: parts.join(""), byteLength: totalBytes, fields: fieldResults };
 }

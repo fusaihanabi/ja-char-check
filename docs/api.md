@@ -71,6 +71,7 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `checkByteLimit(value, maxBytes, encoding, options?)` | `CheckByteLimitResult`。`truncateByBytes` と同じ上限・境界・検証範囲で判定し、出力候補とバイト数、または変換不可箇所を返す。 |
 | `padToByteLength(value, targetBytes, encoding, options?)` | 指定のバイト幅まで埋めた文字列。`options` の型は `PadOptions`。 |
 | `formatByteField(value, targetBytes, encoding, options?)` | `FormatByteFieldResult`。入力全体を検証し、指定幅への整形結果、幅超過、変換不可箇所のいずれかを返す。 |
+| `formatByteRecord(fields, encoding)` | `FormatByteRecordResult`。各項目の開始バイト位置と整形結果を返す。全項目が指定幅に揃うと連結したレコード文字列も返す。 |
 
 `getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
 
@@ -154,6 +155,32 @@ formatByteField("A漢", 2, "cp932")
 
 formatByteField("A漢", 2, "cp932", { overflow: "truncate" })
 // { status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1 }
+```
+
+### 固定長レコードを整形する
+
+`formatByteRecord` は、`FormatByteRecordField` の配列を受け取ります。各項目には `name`、`value`、`targetBytes` を指定し、必要なら `options` に `FormatByteFieldOptions` を渡します。配列順に、レコード全体で同じ `ByteEncoding` を使って整形します。
+
+| `FormatByteRecordResult.status` | フィールド |
+| --- | --- |
+| `formatted` | レコード文字列 `value`、その `byteLength`、全項目の `fields`。切り詰めなし。 |
+| `truncated` | レコード文字列 `value`、その `byteLength`、全項目の `fields`。1項目以上を切り詰めた結果。 |
+| `field_error` | 指定幅の合計 `targetBytes` と、成功した項目も含めた全項目の `fields`。少なくとも1項目が `overflow` または `encoding_error`。 |
+
+`fields` の各 `FormatByteRecordFieldResult` には `name`、0始まりの `fieldIndex` と `byteOffset`、指定幅 `targetBytes`、その項目の `FormatByteFieldResult` を含む `result` が入ります。`byteOffset` は、先行する項目の指定幅の合計です。先行項目にエラーがあっても、後続項目の予定位置を返します。項目名の重複は許容し、各項目の変換不可位置はその項目の元入力を基準にします。
+
+無効な引数や、安全な整数の範囲を超える合計幅には `RangeError` が発生します。幅0の処理は `formatByteField` と共通です。空配列は `value: ""`、`byteLength: 0`、`fields: []` の `formatted` になります。
+
+```ts
+import { formatByteRecord } from "ja-char-check"
+
+const record = formatByteRecord([
+  { name: "氏名", value: "A漢", targetBytes: 4 },
+  { name: "番号", value: "42", targetBytes: 4, options: { side: "start", fill: "0" } },
+], "cp932")
+
+if (record.status === "formatted") console.log(record.value, record.byteLength) // "A漢 0042", 8
+console.log(record.fields[1].byteOffset) // 4
 ```
 
 ## 置換支援
