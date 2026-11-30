@@ -70,6 +70,7 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `truncateByBytes(value, maxBytes, encoding, options?)` | 上限内に収まる最長の接頭辞。`maxBytes` は0以上の安全な整数。`boundary: "grapheme"` が既定で、`"code-point"` を指定するとコードポイント境界で切り詰める。 |
 | `checkByteLimit(value, maxBytes, encoding, options?)` | `CheckByteLimitResult`。`truncateByBytes` と同じ上限・境界・検証範囲で判定し、出力候補とバイト数、または変換不可箇所を返す。 |
 | `padToByteLength(value, targetBytes, encoding, options?)` | 指定のバイト幅まで埋めた文字列。`options` の型は `PadOptions`。 |
+| `formatByteField(value, targetBytes, encoding, options?)` | `FormatByteFieldResult`。入力全体を検証し、指定幅への整形結果、幅超過、変換不可箇所のいずれかを返す。 |
 
 `getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
 
@@ -130,6 +131,29 @@ import { padToByteLength } from "ja-char-check"
 
 padToByteLength("A漢", 4, "cp932") // "A漢 "
 padToByteLength("42", 6, "cp932", { side: "start", fill: "0" }) // "000042"
+```
+
+### 固定長フィールドを整形する
+
+`formatByteField` は、バイト幅、文字コード、オプションを検証してから元入力全体を計測します。引数が無効なら `RangeError` が発生します。変換不可の文字があれば、元入力上の位置を含む `encoding_error` を返します。幅超過時に切り詰めを許可した場合も入力全体を検証します。
+
+`FormatByteFieldOptions` では `PadOptions` と同じ `side` と `fill` を指定できます。`overflow` の既定は `"error"` です。`"truncate"` を指定した場合は、既定の書記素クラスタ境界か、`boundary: "code-point"` で指定したコードポイント境界で切り詰めます。切り詰めで空いた幅も埋めます。
+
+| `FormatByteFieldResult.status` | フィールド |
+| --- | --- |
+| `formatted` | 指定幅の `value`、元入力の `inputByteLength`、追加した `paddingBytes`。入力全体を保持。 |
+| `truncated` | 指定幅の `value`、元入力の `inputByteLength`、追加した `paddingBytes`。入力の一部を切り詰めた結果。 |
+| `overflow` | 元入力の `inputByteLength` と指定幅 `targetBytes`。 |
+| `encoding_error` | 最初の変換不可箇所を示す `EncodingIssue` を `issue` に格納。 |
+
+```ts
+import { formatByteField } from "ja-char-check"
+
+formatByteField("A漢", 2, "cp932")
+// { status: "overflow", inputByteLength: 3, targetBytes: 2 }
+
+formatByteField("A漢", 2, "cp932", { overflow: "truncate" })
+// { status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1 }
 ```
 
 ## 置換支援

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, classifyCharacter,
-  countGraphemeClusters, findUnsupportedChars, getByteLength, getCharacterCounts,
+  countGraphemeClusters, findUnsupportedChars, formatByteField, getByteLength, getCharacterCounts,
   isEncodable, padToByteLength, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
-import type { ByteEncoding, CharacterEncoding, PadOptions, TruncateOptions } from "../src/index.js"
+import type { ByteEncoding, CharacterEncoding, FormatByteFieldOptions, PadOptions, TruncateOptions } from "../src/index.js"
 
 describe("Unicode and Japanese repertoires", () => {
   // JIS0208.TXT and SHIFTJIS.TXT v2.0, CP932.TXT v2.01, and Microsoft's bestfit932.txt.
@@ -348,6 +348,67 @@ describe("fixed byte width padding", () => {
       reason: "invalid_surrogate", encoding: "utf-8", severity: "error",
     } }))
     expect(() => padToByteLength("A漢", 2, "cp932")).toThrow(/3 bytes.*targetBytes \(2\)/)
+  })
+})
+
+describe("fixed byte field formatting", () => {
+  it("pads a field that fits and reports how many bytes were added", () => {
+    expect(formatByteField("A漢", 4, "cp932")).toEqual({
+      status: "formatted", value: "A漢 ", inputByteLength: 3, paddingBytes: 1,
+    })
+    expect(formatByteField("A漢", 3, "cp932")).toEqual({
+      status: "formatted", value: "A漢", inputByteLength: 3, paddingBytes: 0,
+    })
+  })
+
+  it("returns an overflow result unless truncation is opted in", () => {
+    expect(formatByteField("A漢", 2, "cp932")).toEqual({ status: "overflow", inputByteLength: 3, targetBytes: 2 })
+    expect(formatByteField("A漢", 2, "cp932", { overflow: "truncate" })).toEqual({
+      status: "truncated", value: "A ", inputByteLength: 3, paddingBytes: 1,
+    })
+    expect(formatByteField("A漢", 2, "cp932", { overflow: "truncate", side: "start", fill: "0" })).toEqual({
+      status: "truncated", value: "0A", inputByteLength: 3, paddingBytes: 1,
+    })
+  })
+
+  it("computes padding after adjusting the truncation boundary", () => {
+    const input = "Aか\u3099"
+    expect(formatByteField(input, 4, "utf-8", { overflow: "truncate" })).toEqual({
+      status: "truncated", value: "A   ", inputByteLength: 7, paddingBytes: 3,
+    })
+    expect(formatByteField(input, 4, "utf-8", { overflow: "truncate", boundary: "code-point" })).toEqual({
+      status: "truncated", value: "Aか", inputByteLength: 7, paddingBytes: 0,
+    })
+  })
+
+  it("classifies an empty field and both overflow modes at width zero", () => {
+    expect(formatByteField("", 0, "cp932")).toEqual({
+      status: "formatted", value: "", inputByteLength: 0, paddingBytes: 0,
+    })
+    expect(formatByteField("漢", 0, "cp932")).toEqual({ status: "overflow", inputByteLength: 2, targetBytes: 0 })
+    expect(formatByteField("漢", 0, "cp932", { overflow: "truncate" })).toEqual({
+      status: "truncated", value: "", inputByteLength: 2, paddingBytes: 0,
+    })
+  })
+
+  it("returns the first encoding issue before applying any overflow policy", () => {
+    const issue = findUnsupportedChars("A𠮷", "cp932")[0]
+    expect(formatByteField("A𠮷", 1, "cp932")).toEqual({ status: "encoding_error", issue })
+    expect(formatByteField("A𠮷", 1, "cp932", { overflow: "truncate" })).toEqual({ status: "encoding_error", issue })
+    expect(formatByteField("😀\uD800", 0, "utf-8", { overflow: "truncate" })).toMatchObject({
+      status: "encoding_error", issue: { reason: "invalid_surrogate", utf16Index: 2, codePointIndex: 1 },
+    })
+  })
+
+  it("validates all options before checking the field contents", () => {
+    expect(() => formatByteField("", 0, "unicode" as ByteEncoding)).toThrow(RangeError)
+    expect(() => formatByteField("", -1, "utf-8")).toThrow(RangeError)
+    expect(() => formatByteField("𠮷", 0, "cp932", { fill: "漢" })).toThrow(RangeError)
+    expect(() => formatByteField("", 0, "cp932", { side: "left" as PadOptions["side"] })).toThrow(RangeError)
+    expect(() => formatByteField("", 0, "cp932", { overflow: "ignore" as FormatByteFieldOptions["overflow"] }))
+      .toThrow(RangeError)
+    expect(() => formatByteField("", 0, "cp932", { boundary: "word" as FormatByteFieldOptions["boundary"] }))
+      .toThrow(RangeError)
   })
 })
 

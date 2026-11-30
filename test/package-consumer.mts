@@ -1,11 +1,11 @@
 import {
   applyReplacements, checkByteLimit, checkCharacters, classifyCharacter, countGraphemeClusters,
-  findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
+  findUnsupportedChars, formatByteField, getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
   truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
 import type {
   CharacterEncoding, CharacterIssue, CheckByteLimitResult, CheckCharactersResult, EncodingFailureReason,
-  PadOptions, TruncateOptions,
+  FormatByteFieldOptions, FormatByteFieldResult, PadOptions, TruncateOptions,
 } from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
@@ -36,6 +36,11 @@ if (byteIssue.status !== "encoding_error" || byteIssue.issue.utf16Index !== 1) {
 const padOptions: PadOptions = { side: "start", fill: "0" }
 const padded = padToByteLength("A髙", 5, encoding, padOptions)
 if (padded !== "00A髙" || getByteLength(padded, encoding) !== 5) throw new Error("Unexpected padding result")
+const fieldOptions: FormatByteFieldOptions = { overflow: "truncate", side: "start", fill: "0" }
+const field: FormatByteFieldResult = formatByteField("A髙", 2, encoding, fieldOptions)
+if (field.status !== "truncated" || field.value !== "0A" || field.inputByteLength !== 3 || field.paddingBytes !== 1) {
+  throw new Error("Unexpected field formatting result")
+}
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
 const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]

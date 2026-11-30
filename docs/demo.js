@@ -1,6 +1,6 @@
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, countGraphemeClusters,
-  getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
+  formatByteField, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
 } from "./lib/index.js"
 
 const input = document.querySelector("#input")
@@ -10,7 +10,8 @@ const form = document.querySelector("#input-form")
 const status = document.querySelector("#status")
 const prefix = document.querySelector("#prefix")
 const prefixNote = document.querySelector("#prefix-note")
-const padding = document.querySelector("#padding")
+const byteField = document.querySelector("#byte-field")
+const fieldTruncation = document.querySelector("#field-truncation")
 const padSide = document.querySelector("#pad-side")
 const padFill = document.querySelector("#pad-fill")
 const padded = document.querySelector("#padded")
@@ -20,6 +21,7 @@ const allowed = document.querySelector("#allowed")
 const rejectControl = document.querySelector("#reject-control")
 const codePointBoundary = document.querySelector("#code-point-boundary")
 const prefixValidation = document.querySelector("#prefix-validation")
+const boundaryHelp = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
 
 const examples = {
   legacy: "髙橋・﨑田・𠮷野\n① Ⅰ 〜 ～ ¥ \\ ｶﾞ",
@@ -56,34 +58,45 @@ function describeByteIssue({ utf16Index, character, codePoint, encoding, reason 
   return `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
 }
 
-function renderPadding(value, encoding, limit, byteLength) {
+function renderByteField(value, encoding, limit, boundary) {
   const side = padSide.value
   const fill = padFill.value
+  const overflow = fieldTruncation.checked ? "truncate" : "error"
+  let result
   try {
-    padded.value = padToByteLength(value, limit, encoding, { side, fill })
+    result = formatByteField(value, limit, encoding, { side, fill, boundary, overflow })
   } catch (error) {
-    if (error instanceof CharacterEncodingError) {
-      paddedNote.textContent = describeByteIssue(error.issue)
-    } else if (!(error instanceof RangeError)) {
-      throw error
-    } else if (fill.length !== 1 || !isEncodable(fill, encoding) || getByteLength(fill, encoding) !== 1) {
-      paddedNote.textContent = `${byteEncodingLabel(encoding)}で1バイトとして往復できる文字を1つ指定してください。`
-    } else if (byteLength > limit) {
-      paddedNote.textContent = `元入力は${byteLength}バイトで、指定幅${limit}バイトを超えています。`
+    if (error instanceof RangeError) {
+      const validFill = fill.length === 1 && isEncodable(fill, encoding) && getByteLength(fill, encoding) === 1
+      paddedNote.textContent = validFill ? "指定幅の文字列をこのブラウザで作成できません。"
+        : `${byteEncodingLabel(encoding)}で1バイトとして往復できる文字を1つ指定してください。`
+    } else if (overflow === "truncate" && boundary === "grapheme" && typeof Intl.Segmenter !== "function") {
+      paddedNote.textContent = boundaryHelp
     } else {
-      paddedNote.textContent = "指定幅の文字列をこのブラウザで作成できません。"
+      throw error
     }
     return
   }
+  if (result.status === "encoding_error") {
+    paddedNote.textContent = describeByteIssue(result.issue)
+    return
+  }
+  if (result.status === "overflow") {
+    paddedNote.textContent = `元入力は${result.inputByteLength}バイトで、指定幅${result.targetBytes}バイトを超えています。`
+    return
+  }
 
-  const added = limit - byteLength
-  if (added === 0) {
-    paddedNote.textContent = `${limit} / ${limit} バイト（埋めなし）`
+  padded.value = result.value
+  const truncated = result.status === "truncated"
+  if (result.paddingBytes === 0) {
+    const label = truncated ? "切り詰めのみ" : "埋めなし"
+    paddedNote.textContent = `${limit} / ${limit} バイト（${label}）`
     return
   }
   const sideLabel = side === "start" ? "先頭" : "末尾"
   const fillLabel = fill === " " ? "半角スペース" : codeLabel(fill.codePointAt(0))
-  paddedNote.textContent = `${limit} / ${limit} バイト（${sideLabel}に${fillLabel}を${added}個追加）`
+  const action = truncated ? "切り詰め後、" : ""
+  paddedNote.textContent = `${limit} / ${limit} バイト（${action}${sideLabel}に${fillLabel}を${result.paddingBytes}個追加）`
 }
 
 function renderBytes(value, encoding) {
@@ -92,6 +105,7 @@ function renderBytes(value, encoding) {
   limitControl.disabled = membershipOnly
   codePointBoundary.disabled = membershipOnly
   prefixValidation.disabled = membershipOnly
+  fieldTruncation.disabled = membershipOnly
   padSide.disabled = membershipOnly
   padFill.disabled = membershipOnly
   byteOutput.textContent = "—"
@@ -103,10 +117,8 @@ function renderBytes(value, encoding) {
     return
   }
   const validation = prefixValidation.checked ? "prefix" : "all"
-  let byteLength
   try {
-    byteLength = getByteLength(value, encoding)
-    byteOutput.textContent = byteLength
+    byteOutput.textContent = getByteLength(value, encoding)
   } catch (error) {
     if (!(error instanceof CharacterEncodingError)) throw error
   }
@@ -116,12 +128,12 @@ function renderBytes(value, encoding) {
     paddedNote.textContent = prefixNote.textContent
     return
   }
-  renderPadding(value, encoding, limit, byteLength)
-  if (!codePointBoundary.checked && typeof Intl.Segmenter !== "function") {
-    prefixNote.textContent = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
+  const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
+  renderByteField(value, encoding, limit, boundary)
+  if (boundary === "grapheme" && typeof Intl.Segmenter !== "function") {
+    prefixNote.textContent = boundaryHelp
     return
   }
-  const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
   const result = checkByteLimit(value, limit, encoding, { boundary, validation })
   if (result.status === "encoding_error") {
     prefixNote.textContent = describeByteIssue(result.issue)
@@ -224,7 +236,7 @@ function render() {
 
 form.addEventListener("input", render)
 form.addEventListener("submit", (event) => event.preventDefault())
-padding.addEventListener("input", render)
+byteField.addEventListener("input", render)
 for (const button of document.querySelectorAll("[data-sample]")) {
   button.addEventListener("click", () => {
     input.value = examples[button.dataset.sample]

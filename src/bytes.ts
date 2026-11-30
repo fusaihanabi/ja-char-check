@@ -47,22 +47,45 @@ export interface TruncateOptions {
   validation?: "all" | "prefix"
 }
 
+interface MeasuredPrefix {
+  prefixEnd: number
+  prefixByteLength: number
+}
+
+function validateBoundary(boundary: TruncateOptions["boundary"]): void {
+  if (boundary !== "grapheme" && boundary !== "code-point") throw new RangeError(`Unknown boundary: ${boundary}`)
+}
+
+function prefixAtBoundary(
+  value: string, { prefixEnd, prefixByteLength }: MeasuredPrefix, boundary: TruncateOptions["boundary"],
+) {
+  let end = prefixEnd
+  if (boundary === "grapheme" && prefixEnd > 0 && prefixEnd < value.length) {
+    end = segmentGraphemes(value).containing(prefixEnd)!.index
+  }
+  return { end, prefixEnd, prefixByteLength }
+}
+
+function getRetainedByteLength(
+  value: string, encoding: ByteEncoding, { end, prefixEnd, prefixByteLength }: MeasuredPrefix & { end: number },
+): number {
+  if (end === prefixEnd) return prefixByteLength
+  // Subtract the measured part of the last cluster without rescanning the retained prefix.
+  return prefixByteLength - getByteLength(value.slice(end, prefixEnd), encoding)
+}
+
 function findBytePrefix(value: string, maxBytes: number, encoding: ByteEncoding, options: TruncateOptions) {
   validateByteEncoding(encoding)
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new RangeError("maxBytes must be a non-negative safe integer")
   }
   const { boundary = "grapheme", validation = "all" } = options
-  if (boundary !== "grapheme" && boundary !== "code-point") throw new RangeError(`Unknown boundary: ${boundary}`)
+  validateBoundary(boundary)
   if (validation !== "all" && validation !== "prefix") throw new RangeError(`Unknown validation: ${validation}`)
   if (validation === "prefix" && maxBytes === 0) return { end: 0, prefixEnd: 0, prefixByteLength: 0 }
 
-  const { prefixEnd, prefixByteLength } = measureValue(value, encoding, maxBytes, validation === "prefix")
-  let end = prefixEnd
-  if (boundary === "grapheme" && prefixEnd > 0 && prefixEnd < value.length) {
-    end = segmentGraphemes(value).containing(prefixEnd)!.index
-  }
-  return { end, prefixEnd, prefixByteLength }
+  const measured = measureValue(value, encoding, maxBytes, validation === "prefix")
+  return prefixAtBoundary(value, measured, boundary)
 }
 
 export function truncateByBytes(
@@ -81,12 +104,9 @@ export function checkByteLimit(
   value: string, maxBytes: number, encoding: ByteEncoding, options: TruncateOptions = {},
 ): CheckByteLimitResult {
   try {
-    const { end, prefixEnd, prefixByteLength } = findBytePrefix(value, maxBytes, encoding, options)
-    let byteLength = prefixByteLength
-    if (end < prefixEnd) {
-      // Subtract the measured part of the last cluster without rescanning the retained prefix.
-      byteLength -= getByteLength(value.slice(end, prefixEnd), encoding)
-    }
+    const prefix = findBytePrefix(value, maxBytes, encoding, options)
+    const byteLength = getRetainedByteLength(value, encoding, prefix)
+    const { end } = prefix
     return { status: end === value.length ? "fits" : "truncated", value: value.slice(0, end), byteLength }
   } catch (error) {
     if (!(error instanceof CharacterEncodingError)) throw error
@@ -99,24 +119,77 @@ export interface PadOptions {
   fill?: string
 }
 
-export function padToByteLength(
-  value: string, targetBytes: number, encoding: ByteEncoding, options: PadOptions = {},
-): string {
+function validateTargetBytes(targetBytes: number, encoding: ByteEncoding): void {
   validateByteEncoding(encoding)
   if (!Number.isSafeInteger(targetBytes) || targetBytes < 0) {
     throw new RangeError("targetBytes must be a non-negative safe integer")
   }
+}
+
+function validatePaddingOptions(options: PadOptions, encoding: ByteEncoding): Required<PadOptions> {
   const { side = "end", fill = " " } = options
   if (side !== "start" && side !== "end") throw new RangeError(`Unknown padding side: ${side}`)
   // Single-byte characters in the supported encodings occupy one UTF-16 code unit.
   if (typeof fill !== "string" || fill.length !== 1 || measureCharacter(fill.charCodeAt(0), encoding) !== 1) {
     throw new RangeError(`fill must be one character that round-trips as one byte in ${encoding}`)
   }
+  return { side, fill }
+}
 
+function addPadding(value: string, paddingBytes: number, { side, fill }: Required<PadOptions>): string {
+  const padding = fill.repeat(paddingBytes)
+  return side === "start" ? padding + value : value + padding
+}
+
+export function padToByteLength(
+  value: string, targetBytes: number, encoding: ByteEncoding, options: PadOptions = {},
+): string {
+  validateTargetBytes(targetBytes, encoding)
+  const padding = validatePaddingOptions(options, encoding)
   const { byteLength } = measureValue(value, encoding, Infinity)
   if (byteLength > targetBytes) {
     throw new RangeError(`Input is ${byteLength} bytes and exceeds targetBytes (${targetBytes})`)
   }
-  const padding = fill.repeat(targetBytes - byteLength)
-  return side === "start" ? padding + value : value + padding
+  return addPadding(value, targetBytes - byteLength, padding)
+}
+
+export interface FormatByteFieldOptions extends PadOptions {
+  overflow?: "error" | "truncate"
+  boundary?: TruncateOptions["boundary"]
+}
+
+export type FormatByteFieldResult =
+  | { status: "formatted"; value: string; inputByteLength: number; paddingBytes: number }
+  | { status: "truncated"; value: string; inputByteLength: number; paddingBytes: number }
+  | { status: "overflow"; inputByteLength: number; targetBytes: number }
+  | { status: "encoding_error"; issue: EncodingIssue }
+
+export function formatByteField(
+  value: string, targetBytes: number, encoding: ByteEncoding, options: FormatByteFieldOptions = {},
+): FormatByteFieldResult {
+  validateTargetBytes(targetBytes, encoding)
+  const { overflow = "error", boundary = "grapheme" } = options
+  if (overflow !== "error" && overflow !== "truncate") throw new RangeError(`Unknown overflow: ${overflow}`)
+  validateBoundary(boundary)
+  const padding = validatePaddingOptions(options, encoding)
+
+  try {
+    const measured = measureValue(value, encoding, targetBytes)
+    const { byteLength: inputByteLength } = measured
+    if (inputByteLength > targetBytes && overflow === "error") {
+      return { status: "overflow", inputByteLength, targetBytes }
+    }
+
+    const prefix = prefixAtBoundary(value, measured, boundary)
+    const paddingBytes = targetBytes - getRetainedByteLength(value, encoding, prefix)
+    return {
+      status: prefix.end === value.length ? "formatted" : "truncated",
+      value: addPadding(value.slice(0, prefix.end), paddingBytes, padding),
+      inputByteLength,
+      paddingBytes,
+    }
+  } catch (error) {
+    if (!(error instanceof CharacterEncodingError)) throw error
+    return { status: "encoding_error", issue: error.issue }
+  }
 }

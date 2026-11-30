@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 — Unreleased
+
+- Add `formatByteField` with full-input encoding validation, byte-width padding, and opt-in truncation. Field results report formatting, truncation, overflow, or an encoding issue.
+- Add an opt-in truncation control and the combined formatting result to the fixed-width demo.
+
 ## 0.5.0 — Unreleased
 
 - Add `padToByteLength` and `PadOptions` for padding either end of a string to an exact byte width with a single round-trip byte.

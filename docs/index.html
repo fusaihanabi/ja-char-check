@@ -101,9 +101,10 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
           <label for="prefix">上限内の文字列</label>
           <textarea id="prefix" rows="3" readonly aria-describedby="prefix-note"></textarea>
           <p id="prefix-note" class="note"></p>
-          <details id="padding" open>
-            <summary>指定幅まで埋める</summary>
-            <p class="note">元入力を、選択した文字コードでバイト上限と同じ幅に揃えます。</p>
+          <details id="byte-field" open>
+            <summary>固定長フィールドを整形</summary>
+            <p class="note">元入力全体を検証し、選択した文字コードでバイト上限と同じ幅に揃えます。</p>
+            <label class="checkbox"><input type="checkbox" id="field-truncation"> 幅超過時に切り詰める</label>
             <div class="fields">
               <div>
                 <label for="pad-side">埋める側</label>
@@ -167,6 +168,7 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
         <div><dt><code>getByteLength</code> / <code>truncateByBytes</code></dt><dd>バイト数を測り、上限内の文字列を取得</dd></div>
         <div><dt><code>checkByteLimit</code></dt><dd>上限内・切り詰め・変換不可を判定し、出力候補のバイト数や変換不可箇所を取得</dd></div>
         <div><dt><code>padToByteLength</code></dt><dd>半角スペースなどで文字列を指定のバイト幅まで埋める</dd></div>
+        <div><dt><code>formatByteField</code></dt><dd>入力の検証から固定バイト幅への整形まで行い、切り詰めの有無を取得</dd></div>
         <div><dt><code>suggestReplacements</code> / <code>applyReplacements</code></dt><dd>置換候補の根拠を取得し、承認した候補を適用</dd></div>
       </dl>
     </section>
@@ -174,15 +176,15 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
     <section id="cdn" class="page-section docs-section" aria-labelledby="cdn-title">
       <div>
         <h2 id="cdn-title" class="section-title">CDN</h2>
-        <p>0.5.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
+        <p>0.6.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.5.0/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.6.0/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.5.0/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.6.0/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>
