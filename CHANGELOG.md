@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — Unreleased
+
+- Add `padToByteLength` and `PadOptions` for padding either end of a string to an exact byte width with a single round-trip byte.
+- Add a fixed-width padding preview to the demo.
+
 ## 0.4.0 — Unreleased
 
 - Add `checkByteLimit` and `CheckByteLimitResult` for fixed-width fields. The result distinguishes input that fits, a truncated candidate with its byte length, and a position-aware encoding error.

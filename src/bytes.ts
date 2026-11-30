@@ -93,3 +93,30 @@ export function checkByteLimit(
     return { status: "encoding_error", issue: error.issue }
   }
 }
+
+export interface PadOptions {
+  side?: "start" | "end"
+  fill?: string
+}
+
+export function padToByteLength(
+  value: string, targetBytes: number, encoding: ByteEncoding, options: PadOptions = {},
+): string {
+  validateByteEncoding(encoding)
+  if (!Number.isSafeInteger(targetBytes) || targetBytes < 0) {
+    throw new RangeError("targetBytes must be a non-negative safe integer")
+  }
+  const { side = "end", fill = " " } = options
+  if (side !== "start" && side !== "end") throw new RangeError(`Unknown padding side: ${side}`)
+  // Single-byte characters in the supported encodings occupy one UTF-16 code unit.
+  if (typeof fill !== "string" || fill.length !== 1 || measureCharacter(fill.charCodeAt(0), encoding) !== 1) {
+    throw new RangeError(`fill must be one character that round-trips as one byte in ${encoding}`)
+  }
+
+  const { byteLength } = measureValue(value, encoding, Infinity)
+  if (byteLength > targetBytes) {
+    throw new RangeError(`Input is ${byteLength} bytes and exceeds targetBytes (${targetBytes})`)
+  }
+  const padding = fill.repeat(targetBytes - byteLength)
+  return side === "start" ? padding + value : value + padding
+}

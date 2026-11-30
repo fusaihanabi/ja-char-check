@@ -1,6 +1,6 @@
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, countGraphemeClusters,
-  getByteLength, getCharacterCounts, suggestReplacements,
+  getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
 } from "./lib/index.js"
 
 const input = document.querySelector("#input")
@@ -10,6 +10,11 @@ const form = document.querySelector("#input-form")
 const status = document.querySelector("#status")
 const prefix = document.querySelector("#prefix")
 const prefixNote = document.querySelector("#prefix-note")
+const padding = document.querySelector("#padding")
+const padSide = document.querySelector("#pad-side")
+const padFill = document.querySelector("#pad-fill")
+const padded = document.querySelector("#padded")
+const paddedNote = document.querySelector("#padded-note")
 const rows = document.querySelector("#findings-body")
 const allowed = document.querySelector("#allowed")
 const rejectControl = document.querySelector("#reject-control")
@@ -38,15 +43,47 @@ function codeLabel(codePoint) {
   return `U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`
 }
 
-function showByteIssue({ utf16Index, character, codePoint, encoding, reason }) {
+function byteEncodingLabel(encoding) {
+  return encoding === "shift_jis" ? "Shift_JIS" : encoding.toUpperCase()
+}
+
+function describeByteIssue({ utf16Index, character, codePoint, encoding, reason }) {
   const code = codeLabel(codePoint)
   if (reason === "unsupported_character") {
     const label = /[\p{C}\p{Z}]/u.test(character) ? code : `「${character}」（${code}）`
-    const encodingLabel = encoding === "shift_jis" ? "Shift_JIS" : encoding.toUpperCase()
-    prefixNote.textContent = `UTF-16位置 ${utf16Index} の${label}が${encodingLabel}で表現できません。`
+    return `UTF-16位置 ${utf16Index} の${label}が${byteEncodingLabel(encoding)}で表現できません。`
+  }
+  return `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
+}
+
+function renderPadding(value, encoding, limit, byteLength) {
+  const side = padSide.value
+  const fill = padFill.value
+  try {
+    padded.value = padToByteLength(value, limit, encoding, { side, fill })
+  } catch (error) {
+    if (error instanceof CharacterEncodingError) {
+      paddedNote.textContent = describeByteIssue(error.issue)
+    } else if (!(error instanceof RangeError)) {
+      throw error
+    } else if (fill.length !== 1 || !isEncodable(fill, encoding) || getByteLength(fill, encoding) !== 1) {
+      paddedNote.textContent = `${byteEncodingLabel(encoding)}で1バイトとして往復できる文字を1つ指定してください。`
+    } else if (byteLength > limit) {
+      paddedNote.textContent = `元入力は${byteLength}バイトで、指定幅${limit}バイトを超えています。`
+    } else {
+      paddedNote.textContent = "指定幅の文字列をこのブラウザで作成できません。"
+    }
     return
   }
-  prefixNote.textContent = `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
+
+  const added = limit - byteLength
+  if (added === 0) {
+    paddedNote.textContent = `${limit} / ${limit} バイト（埋めなし）`
+    return
+  }
+  const sideLabel = side === "start" ? "先頭" : "末尾"
+  const fillLabel = fill === " " ? "半角スペース" : codeLabel(fill.codePointAt(0))
+  paddedNote.textContent = `${limit} / ${limit} バイト（${sideLabel}に${fillLabel}を${added}個追加）`
 }
 
 function renderBytes(value, encoding) {
@@ -55,23 +92,31 @@ function renderBytes(value, encoding) {
   limitControl.disabled = membershipOnly
   codePointBoundary.disabled = membershipOnly
   prefixValidation.disabled = membershipOnly
+  padSide.disabled = membershipOnly
+  padFill.disabled = membershipOnly
   byteOutput.textContent = "—"
   prefix.value = ""
+  padded.value = ""
   if (membershipOnly) {
     prefixNote.textContent = "バイト数を計算するにはUTF-8、Shift_JIS、CP932のいずれかを選択してください。"
+    paddedNote.textContent = prefixNote.textContent
     return
   }
   const validation = prefixValidation.checked ? "prefix" : "all"
+  let byteLength
   try {
-    byteOutput.textContent = getByteLength(value, encoding)
+    byteLength = getByteLength(value, encoding)
+    byteOutput.textContent = byteLength
   } catch (error) {
     if (!(error instanceof CharacterEncodingError)) throw error
   }
   const limit = limitControl.valueAsNumber
   if (!Number.isSafeInteger(limit) || limit < 0) {
     prefixNote.textContent = "バイト上限に0以上の整数を入力してください。"
+    paddedNote.textContent = prefixNote.textContent
     return
   }
+  renderPadding(value, encoding, limit, byteLength)
   if (!codePointBoundary.checked && typeof Intl.Segmenter !== "function") {
     prefixNote.textContent = "このブラウザで切り詰めるには「コードポイント境界で切り詰める」を選択してください。"
     return
@@ -79,7 +124,7 @@ function renderBytes(value, encoding) {
   const boundary = codePointBoundary.checked ? "code-point" : "grapheme"
   const result = checkByteLimit(value, limit, encoding, { boundary, validation })
   if (result.status === "encoding_error") {
-    showByteIssue(result.issue)
+    prefixNote.textContent = describeByteIssue(result.issue)
     return
   }
   prefix.value = result.value
@@ -179,6 +224,7 @@ function render() {
 
 form.addEventListener("input", render)
 form.addEventListener("submit", (event) => event.preventDefault())
+padding.addEventListener("input", render)
 for (const button of document.querySelectorAll("[data-sample]")) {
   button.addEventListener("click", () => {
     input.value = examples[button.dataset.sample]

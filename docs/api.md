@@ -69,6 +69,7 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `getByteLength(value, encoding)` | `ByteEncoding` でのバイト数。BOMや終端の追加分は含めない。 |
 | `truncateByBytes(value, maxBytes, encoding, options?)` | 上限内に収まる最長の接頭辞。`maxBytes` は0以上の安全な整数。`boundary: "grapheme"` が既定で、`"code-point"` を指定するとコードポイント境界で切り詰める。 |
 | `checkByteLimit(value, maxBytes, encoding, options?)` | `CheckByteLimitResult`。`truncateByBytes` と同じ上限・境界・検証範囲で判定し、出力候補とバイト数、または変換不可箇所を返す。 |
+| `padToByteLength(value, targetBytes, encoding, options?)` | 指定のバイト幅まで埋めた文字列。`options` の型は `PadOptions`。 |
 
 `getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
 
@@ -109,6 +110,26 @@ if (result.status === "encoding_error") console.log(result.issue.utf16Index) // 
 
 checkByteLimit("A𠮷", 1, "cp932", { validation: "prefix" })
 // { status: "truncated", value: "A", byteLength: 1 }
+```
+
+### 固定バイト幅に揃える
+
+`padToByteLength` の `targetBytes` は0以上の安全な整数です。`encoding` には `utf-8`、`shift_jis`、`cp932`、`windows-31j` を指定できます。
+
+| `PadOptions` | 既定値 | 指定できる値 |
+| --- | --- | --- |
+| `side` | `"end"` | `"start"` で先頭、`"end"` で末尾を埋める。 |
+| `fill` | `" "`（U+0020） | 対象の文字コードで1バイトとして往復できるUnicodeスカラー値1個。 |
+
+たとえば `ｱ` はCP932では1バイトなので指定できます。UTF-8では3バイトなので `RangeError` になります。制御文字も1バイトで往復できれば指定できます。項目ごとの許可文字を検査するには `checkCharacters` を使えます。
+
+文字コード、幅、埋める側、埋め文字を先に検証し、無効な値には `RangeError` が発生します。次に入力全体を計測し、変換不可の文字があれば `CharacterEncodingError.issue` に最初の問題箇所を格納します。入力が指定幅を超えた場合は、実際のバイト数と指定幅を含む `RangeError` が発生します。幅が一致していれば入力をそのまま返し、空の入力を幅0に揃えた結果は空文字列です。
+
+```ts
+import { padToByteLength } from "ja-char-check"
+
+padToByteLength("A漢", 4, "cp932") // "A漢 "
+padToByteLength("42", 6, "cp932", { side: "start", fill: "0" }) // "000042"
 ```
 
 ## 置換支援

@@ -1,11 +1,11 @@
 import {
   applyReplacements, checkByteLimit, checkCharacters, classifyCharacter, countGraphemeClusters,
-  findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
+  findUnsupportedChars, getByteLength, getCharacterCounts, isEncodable, padToByteLength, suggestReplacements,
   truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
 import type {
   CharacterEncoding, CharacterIssue, CheckByteLimitResult, CheckCharactersResult, EncodingFailureReason,
-  TruncateOptions,
+  PadOptions, TruncateOptions,
 } from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
@@ -33,6 +33,9 @@ const byteIssue: CheckByteLimitResult = checkByteLimit("A𠮷", 1, encoding)
 if (byteIssue.status !== "encoding_error" || byteIssue.issue.utf16Index !== 1) {
   throw new Error("Unexpected byte limit issue")
 }
+const padOptions: PadOptions = { side: "start", fill: "0" }
+const padded = padToByteLength("A髙", 5, encoding, padOptions)
+if (padded !== "00A髙" || getByteLength(padded, encoding) !== 5) throw new Error("Unexpected padding result")
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
 const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]

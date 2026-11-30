@@ -8,8 +8,8 @@ export { countGraphemeClusters, getCharacterCounts } from "./counts.js"
 export type { CharacterCounts } from "./counts.js"
 export { findUnsupportedChars, isEncodable } from "./encoding.js"
 export type { ByteEncoding, CharacterEncoding, EncodingFailureReason, EncodingIssue } from "./encoding.js"
-export { CharacterEncodingError, checkByteLimit, getByteLength, truncateByBytes } from "./bytes.js"
-export type { CheckByteLimitResult, TruncateOptions } from "./bytes.js"
+export { CharacterEncodingError, checkByteLimit, getByteLength, padToByteLength, truncateByBytes } from "./bytes.js"
+export type { CheckByteLimitResult, PadOptions, TruncateOptions } from "./bytes.js"
 export { applyReplacements, suggestReplacements } from "./replacements.js"
 export type {
   ReplacementCandidate, ReplacementKind, ReplacementOptions, ReplacementSelector, ReplacementSuggestion,

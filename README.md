@@ -8,13 +8,13 @@
 
 公開版は `npm install ja-char-check` で導入できます。このリポジトリの未公開版を試す場合は、`npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、0.4.0のnpm公開後に `https://unpkg.com/ja-char-check@0.4.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.4.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、0.5.0のnpm公開後に `https://unpkg.com/ja-char-check@0.5.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.5.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
 ```ts
 import {
-  checkByteLimit, checkCharacters, findUnsupportedChars, getByteLength, isEncodable, truncateByBytes,
+  checkByteLimit, checkCharacters, findUnsupportedChars, getByteLength, isEncodable, padToByteLength, truncateByBytes,
 } from "ja-char-check"
 
 isEncodable("髙橋", "shift_jis") // false
@@ -48,6 +48,13 @@ truncateByBytes("A𠮷", 1, "cp932", { validation: "prefix" }) // "A"
 ```ts
 checkByteLimit("A漢", 2, "cp932")
 // { status: "truncated", value: "A", byteLength: 1 }
+```
+
+`padToByteLength` は文字列を指定のバイト幅に揃えます。既定では末尾を半角スペースで埋め、指定幅を超える入力には `RangeError` が発生します。 [埋め文字とエラーの仕様](docs/api.md#固定バイト幅に揃える)
+
+```ts
+padToByteLength("A漢", 4, "cp932") // "A漢 "
+padToByteLength("42", 6, "cp932", { side: "start", fill: "0" }) // "000042"
 ```
 
 ## 置換候補を表示して承認する

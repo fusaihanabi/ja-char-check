@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest"
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, classifyCharacter,
   countGraphemeClusters, findUnsupportedChars, getByteLength, getCharacterCounts,
-  isEncodable, suggestReplacements, truncateByBytes,
+  isEncodable, padToByteLength, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
-import type { ByteEncoding, CharacterEncoding, TruncateOptions } from "../src/index.js"
+import type { ByteEncoding, CharacterEncoding, PadOptions, TruncateOptions } from "../src/index.js"
 
 describe("Unicode and Japanese repertoires", () => {
   // JIS0208.TXT and SHIFTJIS.TXT v2.0, CP932.TXT v2.01, and Microsoft's bestfit932.txt.
@@ -301,6 +301,53 @@ describe("byte limit results", () => {
     expect(() => checkByteLimit("", 0, "unicode" as ByteEncoding)).toThrow(RangeError)
     expect(() => checkByteLimit("", 0, "utf-8", { validation: "unknown" as TruncateOptions["validation"] }))
       .toThrow(RangeError)
+  })
+})
+
+describe("fixed byte width padding", () => {
+  it("pads either side to the exact byte width", () => {
+    expect(padToByteLength("A漢", 4, "cp932")).toBe("A漢 ")
+    expect(padToByteLength("42", 6, "cp932", { side: "start", fill: "0" })).toBe("000042")
+    const padded = padToByteLength("😀", 6, "utf-8", { fill: "0" })
+    expect(padded).toBe("😀00")
+    expect(getByteLength(padded, "utf-8")).toBe(6)
+  })
+
+  it("accepts empty input and preserves input already at the target", () => {
+    expect(padToByteLength("", 0, "cp932")).toBe("")
+    expect(padToByteLength("", 3, "cp932")).toBe("   ")
+    expect(padToByteLength("A漢 ", 4, "cp932", { side: "start", fill: "0" })).toBe("A漢 ")
+  })
+
+  it("checks that the fill is one round-trip byte in the selected encoding", () => {
+    expect(padToByteLength("A", 3, "cp932", { fill: "ｱ" })).toBe("Aｱｱ")
+    expect(() => padToByteLength("A", 3, "utf-8", { fill: "ｱ" })).toThrow(RangeError)
+    expect(padToByteLength("A", 2, "shift_jis", { fill: "¥" })).toBe("A¥")
+    expect(() => padToByteLength("A", 2, "cp932", { fill: "¥" })).toThrow(RangeError)
+    expect(padToByteLength("A", 2, "utf-8", { fill: "\t" })).toBe("A\t")
+  })
+
+  it.each(["", "00", "漢", "😀", "\uD800"])("rejects an invalid fill %j even without padding", (fill) => {
+    expect(() => padToByteLength("A", 1, "cp932", { fill })).toThrow(RangeError)
+  })
+
+  it.each([-1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1])("rejects an invalid target of %j", (target) => {
+    expect(() => padToByteLength("", target, "utf-8")).toThrow(RangeError)
+  })
+
+  it("validates encoding and options before measuring the input", () => {
+    expect(() => padToByteLength("", 0, "jis-x-0208" as ByteEncoding)).toThrow(RangeError)
+    expect(() => padToByteLength("", 0, "cp932", { side: "middle" as PadOptions["side"] })).toThrow(RangeError)
+    expect(() => padToByteLength("𠮷", 0, "cp932", { fill: "漢" })).toThrow(RangeError)
+  })
+
+  it("reports encoding issues before checking whether the input is too wide", () => {
+    expect(() => padToByteLength("A𠮷", 0, "cp932")).toThrow(CharacterEncodingError)
+    expect(() => padToByteLength("😀\uD800", 1, "utf-8")).toThrow(expect.objectContaining({ issue: {
+      character: "\uD800", codePoint: 0xd800, utf16Index: 2, codePointIndex: 1,
+      reason: "invalid_surrogate", encoding: "utf-8", severity: "error",
+    } }))
+    expect(() => padToByteLength("A漢", 2, "cp932")).toThrow(/3 bytes.*targetBytes \(2\)/)
   })
 })
 
