@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, classifyCharacter,
   countGraphemeClusters, findUnsupportedChars, formatByteField, formatByteRecord, getByteLength, getCharacterCounts,
-  isEncodable, padToByteLength, suggestReplacements, truncateByBytes,
+  isEncodable, padToByteLength, parseByteRecord, suggestReplacements, truncateByBytes,
 } from "../src/index.js"
 import type { ByteEncoding, CharacterEncoding, FormatByteFieldOptions, PadOptions, TruncateOptions } from "../src/index.js"
 
@@ -484,6 +484,93 @@ describe("fixed byte record formatting", () => {
     ], "utf-8")).toThrow(RangeError)
     expect(() => Reflect.apply(formatByteRecord, undefined, [[{ name: "bad", value: 7, targetBytes: 1 }], "utf-8"]))
       .toThrow(RangeError)
+  })
+})
+
+describe("fixed byte record parsing", () => {
+  it("splits a CP932 record in byte order and keeps padding", () => {
+    const fields = [{ name: "name", targetBytes: 4 }, { name: "number", targetBytes: 4 }]
+    expect(parseByteRecord("A漢 0042", fields, "cp932")).toEqual({ status: "parsed", byteLength: 8, fields: [
+      { ...fields[0], fieldIndex: 0, byteOffset: 0, value: "A漢 " },
+      { ...fields[1], fieldIndex: 1, byteOffset: 4, value: "0042" },
+    ] })
+  })
+
+  it("reports the first field end inside a multibyte character", () => {
+    const fields = [{ name: "first", targetBytes: 2 }, { name: "second", targetBytes: 1 }]
+    const expected = {
+      status: "split_character", fieldIndex: 0, byteOffset: 2, characterByteOffset: 1, characterByteLength: 2,
+      position: { character: "漢", codePoint: 0x6f22, utf16Index: 1, codePointIndex: 1 },
+    }
+    expect(parseByteRecord("A漢", fields, "cp932")).toEqual(expected)
+    expect(parseByteRecord("A漢", [fields[0], { name: "empty", targetBytes: 0 }, fields[1]], "cp932")).toEqual(expected)
+  })
+
+  it("gives length mismatches priority over split boundaries", () => {
+    const fields = [{ name: "first", targetBytes: 2 }, { name: "second", targetBytes: 2 }]
+    expect(parseByteRecord("A漢", fields, "cp932")).toEqual({ status: "length_mismatch", byteLength: 3, targetBytes: 4 })
+    expect(parseByteRecord("A漢", fields.slice(0, 1), "cp932"))
+      .toEqual({ status: "length_mismatch", byteLength: 3, targetBytes: 2 })
+  })
+
+  it("checks the entire input for encoding issues before reporting layout errors", () => {
+    const fields = [{ name: "first", targetBytes: 2 }, { name: "second", targetBytes: 2 }]
+    for (const value of ["A𠮷", "A漢𠮷"]) {
+      expect(parseByteRecord(value, fields, "cp932")).toEqual({
+        status: "encoding_error", issue: findUnsupportedChars(value, "cp932")[0],
+      })
+    }
+    expect(parseByteRecord("😀\uD800", [], "utf-8")).toMatchObject({
+      status: "encoding_error", issue: { reason: "invalid_surrogate", utf16Index: 2, codePointIndex: 1 },
+    })
+  })
+
+  it("handles zero-width fields before, between, and after characters", () => {
+    expect(parseByteRecord("", [], "utf-8")).toEqual({ status: "parsed", byteLength: 0, fields: [] })
+    const fields = [0, 1, 0, 2, 0, 0].map((targetBytes) => ({ name: "field", targetBytes }))
+    expect(parseByteRecord("A漢", fields, "cp932")).toEqual({ status: "parsed", byteLength: 3, fields: [
+      { ...fields[0], fieldIndex: 0, byteOffset: 0, value: "" },
+      { ...fields[1], fieldIndex: 1, byteOffset: 0, value: "A" },
+      { ...fields[2], fieldIndex: 2, byteOffset: 1, value: "" },
+      { ...fields[3], fieldIndex: 3, byteOffset: 1, value: "漢" },
+      { ...fields[4], fieldIndex: 4, byteOffset: 3, value: "" },
+      { ...fields[5], fieldIndex: 5, byteOffset: 3, value: "" },
+    ] })
+  })
+
+  it("splits only at Unicode code point boundaries", () => {
+    const fields = [4, 3, 3].map((targetBytes) => ({ name: "part", targetBytes }))
+    const result = parseByteRecord("😀か\u3099", fields, "utf-8")
+    expect(result).toMatchObject({ status: "parsed", byteLength: 10 })
+    if (result.status !== "parsed") throw new Error("Expected parsed fields")
+    expect(result.fields.map(({ value }) => value)).toEqual(["😀", "か", "\u3099"])
+    expect(parseByteRecord("A😀Z", [2, 4].map((targetBytes) => ({ name: "part", targetBytes })), "utf-8")).toEqual({
+      status: "split_character", fieldIndex: 0, byteOffset: 2, characterByteOffset: 1, characterByteLength: 4,
+      position: { character: "😀", codePoint: 0x1f600, utf16Index: 1, codePointIndex: 1 },
+    })
+  })
+
+  it("reads records produced by formatByteRecord", () => {
+    const fields = [
+      { name: "name", value: "A漢", targetBytes: 2, options: { overflow: "truncate" } },
+      { name: "number", value: "42", targetBytes: 4, options: { side: "start", fill: "0" } },
+    ] as const
+    const record = formatByteRecord(fields, "windows-31j")
+    if (record.status === "field_error") throw new Error("Expected a formatted record")
+    expect(parseByteRecord(record.value, fields, "windows-31j")).toEqual({ status: "parsed", byteLength: 6, fields: [
+      { name: "name", targetBytes: 2, fieldIndex: 0, byteOffset: 0, value: "A " },
+      { name: "number", targetBytes: 4, fieldIndex: 1, byteOffset: 2, value: "0042" },
+    ] })
+  })
+
+  it("rejects invalid layouts before reading and accepts the maximum safe width", () => {
+    const huge = { name: "huge", targetBytes: Number.MAX_SAFE_INTEGER }
+    expect(() => parseByteRecord("𠮷", [huge, { name: "more", targetBytes: 1 }], "cp932")).toThrow(RangeError)
+    expect(parseByteRecord("", [huge], "cp932")).toEqual({
+      status: "length_mismatch", byteLength: 0, targetBytes: Number.MAX_SAFE_INTEGER,
+    })
+    expect(() => parseByteRecord("", [{ name: "bad", targetBytes: -1 }], "utf-8")).toThrow(RangeError)
+    expect(() => parseByteRecord("", [], "unicode" as ByteEncoding)).toThrow(RangeError)
   })
 })
 

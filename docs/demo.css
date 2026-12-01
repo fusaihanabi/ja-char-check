@@ -82,10 +82,11 @@ details label { margin-top: .65rem; }
 .metrics div { border-bottom: 1px solid var(--line); padding: .35rem 0; min-width: 0; }
 dt { color: var(--muted); font-size: .85rem; }
 dd { margin: 0; font-size: 1.55rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.findings, .record-panel { margin-top: 1rem; }
+.findings, .record-workspace { margin-top: 1rem; }
 .findings h3 { margin-bottom: .2rem; }
 .table-region { overflow-x: auto; }
 .record-panel .table-region { margin: .8rem 0; }
+.parse-widths { margin: .8rem 0; }
 .record-table code { white-space: pre-wrap; overflow-wrap: anywhere; }
 table { border-collapse: collapse; width: 100%; text-align: start; font-size: .9rem; }
 th, td { border-bottom: 1px solid var(--line); padding: .6rem .55rem; text-align: start; vertical-align: middle; }

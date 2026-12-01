@@ -9,11 +9,13 @@ export type { CharacterCounts } from "./counts.js"
 export { findUnsupportedChars, isEncodable } from "./encoding.js"
 export type { ByteEncoding, CharacterEncoding, EncodingFailureReason, EncodingIssue } from "./encoding.js"
 export {
-  CharacterEncodingError, checkByteLimit, formatByteField, formatByteRecord, getByteLength, padToByteLength, truncateByBytes,
+  CharacterEncodingError, checkByteLimit, formatByteField, formatByteRecord,
+  getByteLength, padToByteLength, parseByteRecord, truncateByBytes,
 } from "./bytes.js"
 export type {
   CheckByteLimitResult, FormatByteFieldOptions, FormatByteFieldResult,
-  FormatByteRecordField, FormatByteRecordFieldResult, FormatByteRecordResult, PadOptions, TruncateOptions,
+  FormatByteRecordField, FormatByteRecordFieldResult, FormatByteRecordResult, PadOptions,
+  ParseByteRecordField, ParsedByteRecordField, ParseByteRecordResult, TruncateOptions,
 } from "./bytes.js"
 export { applyReplacements, suggestReplacements } from "./replacements.js"
 export type {

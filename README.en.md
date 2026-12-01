@@ -8,14 +8,14 @@ TypeScript checks for Japanese character repertoires, encoding compatibility, an
 
 Install a published version with `npm install ja-char-check`. To try an unreleased version from this repository, run `npm ci`, `npm run build`, and `npm pack`, then install the resulting `.tgz` in your project.
 
-Once 0.7.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.7.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.7.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
+Once 0.8.0 is published to npm, a browser can import the ESM build from `https://unpkg.com/ja-char-check@0.8.0/dist/index.js` or `https://cdn.jsdelivr.net/npm/ja-char-check@0.8.0/dist/index.js` in a `type="module"` script. Pin the published version you use in the URL.
 
 ## Usage
 
 ```ts
 import {
   checkByteLimit, checkCharacters, formatByteField, formatByteRecord,
-  getByteLength, isEncodable, padToByteLength, truncateByBytes,
+  getByteLength, isEncodable, padToByteLength, parseByteRecord, truncateByBytes,
   suggestReplacements, applyReplacements,
 } from "ja-char-check"
 
@@ -81,6 +81,16 @@ const record = formatByteRecord([
 ], "cp932")
 
 if (record.status === "formatted") console.log(record.value) // "A漢 0042"
+```
+
+Use `parseByteRecord` to split a decoded fixed-width record. It checks the total byte width and field boundaries and preserves spaces and zeros used for padding. [Fixed-width parsing details](docs/api.md#固定長レコードを読み取る)
+
+```ts
+const parsed = parseByteRecord("A漢 0042", [
+  { name: "name", targetBytes: 4 }, { name: "number", targetBytes: 4 },
+], "cp932")
+
+if (parsed.status === "parsed") console.log(parsed.fields.map(({ value }) => value)) // ["A漢 ", "0042"]
 ```
 
 Character positions are zero-based UTF-16 offsets and code-point indices. Replacements require per-occurrence approval and are limited to documented legacy mapping variants and selected Unicode compatibility forms. Name and place-name ideographs are preserved.

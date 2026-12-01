@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 — Unreleased
+
+- Add `parseByteRecord` for reading decoded fixed-width records while preserving padding. Results distinguish parsed fields, encoding issues, length mismatches, and boundaries inside a character.
+- Add a record reading example alongside the fixed-width formatting demo.
+
 ## 0.7.0 — Unreleased
 
 - Add `formatByteRecord` for assembling fixed-width fields in order, with planned byte offsets and all field diagnostics.

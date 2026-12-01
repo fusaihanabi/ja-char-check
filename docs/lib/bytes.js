@@ -142,6 +142,12 @@ export function formatByteField(value, targetBytes, encoding, options = {}) {
         return { status: "encoding_error", issue: error.issue };
     }
 }
+function addRecordWidth(totalBytes, fieldBytes) {
+    const sum = totalBytes + fieldBytes;
+    if (!Number.isSafeInteger(sum))
+        throw new RangeError("Total record width must be a safe integer");
+    return sum;
+}
 export function formatByteRecord(fields, encoding) {
     validateByteEncoding(encoding);
     if (!Array.isArray(fields))
@@ -157,9 +163,7 @@ export function formatByteRecord(fields, encoding) {
         if (options !== undefined && (options === null || typeof options !== "object" || Array.isArray(options))) {
             throw new RangeError("Field options must be an object");
         }
-        totalBytes += field.targetBytes;
-        if (!Number.isSafeInteger(totalBytes))
-            throw new RangeError("Total record width must be a safe integer");
+        totalBytes = addRecordWidth(totalBytes, field.targetBytes);
     }
     const fieldResults = [];
     const parts = [];
@@ -180,4 +184,56 @@ export function formatByteRecord(fields, encoding) {
     if (status === "field_error")
         return { status, targetBytes: totalBytes, fields: fieldResults };
     return { status, value: parts.join(""), byteLength: totalBytes, fields: fieldResults };
+}
+export function parseByteRecord(value, fields, encoding) {
+    validateByteEncoding(encoding);
+    if (typeof value !== "string")
+        throw new RangeError("value must be a string");
+    if (!Array.isArray(fields))
+        throw new RangeError("fields must be an array");
+    let targetBytes = 0;
+    for (const field of fields) {
+        if (!field || typeof field.name !== "string")
+            throw new RangeError("Each field must have a string name");
+        validateTargetBytes(field.targetBytes);
+        targetBytes = addRecordWidth(targetBytes, field.targetBytes);
+    }
+    const utf16Ends = [];
+    let fieldEndBytes = fields[0]?.targetBytes ?? 0;
+    let byteLength = 0;
+    let split;
+    for (const position of iterateCharacters(value)) {
+        const size = measureCharacter(position.codePoint, encoding);
+        if (typeof size !== "number")
+            return { status: "encoding_error", issue: encodingIssue(position, encoding, size) };
+        // A later encoding issue or a length mismatch takes precedence over this boundary.
+        if (!split) {
+            while (utf16Ends.length < fields.length && fieldEndBytes === byteLength) {
+                utf16Ends.push(position.utf16Index);
+                fieldEndBytes += fields[utf16Ends.length]?.targetBytes ?? 0;
+            }
+            if (utf16Ends.length < fields.length && fieldEndBytes < byteLength + size) {
+                split = {
+                    status: "split_character", fieldIndex: utf16Ends.length, byteOffset: fieldEndBytes,
+                    characterByteOffset: byteLength, characterByteLength: size, position,
+                };
+            }
+        }
+        byteLength += size;
+    }
+    if (byteLength !== targetBytes)
+        return { status: "length_mismatch", byteLength, targetBytes };
+    if (split)
+        return split;
+    let byteOffset = 0;
+    let utf16Start = 0;
+    const parsed = fields.map(({ name, targetBytes }, fieldIndex) => {
+        // The last field and any zero-width fields at the end share the input's final boundary.
+        const utf16End = utf16Ends[fieldIndex] ?? value.length;
+        const field = { name, fieldIndex, byteOffset, targetBytes, value: value.slice(utf16Start, utf16End) };
+        byteOffset += targetBytes;
+        utf16Start = utf16End;
+        return field;
+    });
+    return { status: "parsed", byteLength, fields: parsed };
 }

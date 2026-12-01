@@ -1,12 +1,12 @@
 import {
   applyReplacements, checkByteLimit, checkCharacters, classifyCharacter, countGraphemeClusters,
   findUnsupportedChars, formatByteField, formatByteRecord, getByteLength, getCharacterCounts,
-  isEncodable, padToByteLength, suggestReplacements, truncateByBytes, CharacterEncodingError,
+  isEncodable, padToByteLength, parseByteRecord, suggestReplacements, truncateByBytes, CharacterEncodingError,
 } from "ja-char-check"
 import type {
   CharacterEncoding, CharacterIssue, CheckByteLimitResult, CheckCharactersResult, EncodingFailureReason,
   FormatByteFieldOptions, FormatByteFieldResult, FormatByteRecordField, FormatByteRecordFieldResult,
-  FormatByteRecordResult, PadOptions, TruncateOptions,
+  FormatByteRecordResult, PadOptions, ParseByteRecordField, ParsedByteRecordField, ParseByteRecordResult, TruncateOptions,
 } from "ja-char-check"
 
 const encoding: CharacterEncoding = "windows-31j"
@@ -51,6 +51,11 @@ const lastField: FormatByteRecordFieldResult = record.fields[1]
 if (record.status !== "formatted" || record.value !== "A髙 0042" || record.byteLength !== 8 || lastField.byteOffset !== 4) {
   throw new Error("Unexpected record formatting result")
 }
+const layout: readonly ParseByteRecordField[] = recordFields
+const parsed: ParseByteRecordResult = parseByteRecord(record.value, layout, encoding)
+if (parsed.status !== "parsed" || parsed.byteLength !== 8) throw new Error("Unexpected record parsing result")
+const parsedLast: ParsedByteRecordField = parsed.fields[1]
+if (parsedLast.byteOffset !== 4 || parsedLast.value !== "0042") throw new Error("Unexpected parsed field")
 const replacement = suggestReplacements("〜", { encoding })[0].candidates[0].replacement
 if (applyReplacements("〜𠮷", { encoding }, () => replacement) !== "～𠮷") throw new Error("Unexpected replacement")
 const yen = suggestReplacements("¥", { encoding })[0]?.candidates[0]

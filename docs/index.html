@@ -137,33 +137,58 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
           </table>
         </div>
       </section>
-      <section id="record-demo" class="panel record-panel" aria-labelledby="record-title">
-        <h3 id="record-title">固定長レコードを整形</h3>
-        <p class="note">上で選んだ文字コードで、氏名と番号を4バイトずつ整形します。</p>
-        <div class="fields">
-          <div>
-            <label for="record-name">氏名</label>
-            <input id="record-name" type="text" value="A漢" spellcheck="false" autocomplete="off" aria-describedby="record-name-note">
-            <p id="record-name-note" class="note">末尾を半角スペースで埋めます。</p>
-            <label class="checkbox"><input type="checkbox" id="record-name-truncation"> 幅超過時に切り詰める</label>
+      <div class="workspace record-workspace">
+        <section id="record-demo" class="panel record-panel" aria-labelledby="record-title">
+          <h3 id="record-title">固定長レコードを整形</h3>
+          <p class="note">上で選んだ文字コードで、氏名と番号を4バイトずつ整形します。</p>
+          <div class="fields">
+            <div>
+              <label for="record-name">氏名</label>
+              <input id="record-name" type="text" value="A漢" spellcheck="false" autocomplete="off" aria-describedby="record-name-note">
+              <p id="record-name-note" class="note">末尾を半角スペースで埋めます。</p>
+              <label class="checkbox"><input type="checkbox" id="record-name-truncation"> 幅超過時に切り詰める</label>
+            </div>
+            <div>
+              <label for="record-number">番号</label>
+              <input id="record-number" type="text" value="42" spellcheck="false" autocomplete="off" aria-describedby="record-number-note">
+              <p id="record-number-note" class="note">先頭を0で埋めます。</p>
+              <label class="checkbox"><input type="checkbox" id="record-number-truncation"> 幅超過時に切り詰める</label>
+            </div>
           </div>
-          <div>
-            <label for="record-number">番号</label>
-            <input id="record-number" type="text" value="42" spellcheck="false" autocomplete="off" aria-describedby="record-number-note">
-            <p id="record-number-note" class="note">先頭を0で埋めます。</p>
-            <label class="checkbox"><input type="checkbox" id="record-number-truncation"> 幅超過時に切り詰める</label>
+          <div class="table-region" role="region" aria-label="固定長レコードの項目別結果" tabindex="0">
+            <table class="record-table">
+              <thead><tr><th scope="col">項目</th><th scope="col">指定幅（バイト）</th><th scope="col">開始バイト位置</th><th scope="col">結果</th></tr></thead>
+              <tbody id="record-fields"></tbody>
+            </table>
           </div>
-        </div>
-        <div class="table-region" role="region" aria-label="固定長レコードの項目別結果" tabindex="0">
-          <table class="record-table">
-            <thead><tr><th scope="col">項目</th><th scope="col">指定幅（バイト）</th><th scope="col">開始バイト位置</th><th scope="col">結果</th></tr></thead>
-            <tbody id="record-fields"></tbody>
-          </table>
-        </div>
-        <label for="record-value">レコード文字列</label>
-        <textarea id="record-value" rows="2" readonly aria-describedby="record-note"></textarea>
-        <p id="record-note" class="note" aria-live="polite"></p>
-      </section>
+          <label for="record-value">レコード文字列</label>
+          <textarea id="record-value" rows="2" readonly aria-describedby="record-note"></textarea>
+          <p id="record-note" class="note" aria-live="polite"></p>
+        </section>
+        <section id="parse-demo" class="panel record-panel" aria-labelledby="parse-title">
+          <h3 id="parse-title">固定長レコードを読み取る</h3>
+          <p class="note">上で選んだ文字コードで、入力を項目ごとのバイト幅に分けます。</p>
+          <label for="parse-value">読み取るレコード文字列</label>
+          <textarea id="parse-value" rows="2" spellcheck="false">A漢 0042</textarea>
+          <div class="fields parse-widths">
+            <div>
+              <label for="parse-name-width">氏名の幅（バイト）</label>
+              <input id="parse-name-width" type="number" min="0" step="1" value="4" inputmode="numeric">
+            </div>
+            <div>
+              <label for="parse-number-width">番号の幅（バイト）</label>
+              <input id="parse-number-width" type="number" min="0" step="1" value="4" inputmode="numeric">
+            </div>
+          </div>
+          <p id="parse-note" class="note" aria-live="polite"></p>
+          <div class="table-region" role="region" aria-label="読み取った項目" tabindex="0">
+            <table class="record-table">
+              <thead><tr><th scope="col">項目</th><th scope="col">指定幅（バイト）</th><th scope="col">開始バイト位置</th><th scope="col">値</th></tr></thead>
+              <tbody id="parse-fields"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
       <noscript>このデモの検査にはJavaScriptが必要です。</noscript>
     </section>
 
@@ -197,6 +222,7 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
         <div><dt><code>padToByteLength</code></dt><dd>半角スペースなどで文字列を指定のバイト幅まで埋める</dd></div>
         <div><dt><code>formatByteField</code></dt><dd>入力の検証から固定バイト幅への整形まで行い、切り詰めの有無を取得</dd></div>
         <div><dt><code>formatByteRecord</code></dt><dd>項目ごとの結果と開始バイト位置を取得し、全項目が揃ったレコードを返す</dd></div>
+        <div><dt><code>parseByteRecord</code></dt><dd>固定長レコードをバイト幅で分け、幅や文字境界のエラーを取得</dd></div>
         <div><dt><code>suggestReplacements</code> / <code>applyReplacements</code></dt><dd>置換候補の根拠を取得し、承認した候補を適用</dd></div>
       </dl>
     </section>
@@ -204,15 +230,15 @@ getByteLength("A髙橋", "cp932")  // 5</code></pre>
     <section id="cdn" class="page-section docs-section" aria-labelledby="cdn-title">
       <div>
         <h2 id="cdn-title" class="section-title">CDN</h2>
-        <p>0.7.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
+        <p>0.8.0のnpm公開後は、以下のURLを使ってブラウザでESMを読み込めます。URLには利用する公開版のバージョンを指定してください。</p>
         <div class="snippet">
-          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.7.0/dist/index.js</code></pre>
+          <pre class="code-block" tabindex="0" aria-label="jsDelivrのURL"><code id="jsdelivr-url">https://cdn.jsdelivr.net/npm/ja-char-check@0.8.0/dist/index.js</code></pre>
           <button type="button" data-copy="jsdelivr-url" aria-label="jsDelivrのURLをコピー" hidden>コピー</button>
         </div>
       </div>
       <div class="snippet">
         <pre class="code-block" tabindex="0" aria-label="unpkgを使うHTMLの例"><code id="cdn-example">&lt;script type="module"&gt;
-  import { isEncodable } from "https://unpkg.com/ja-char-check@0.7.0/dist/index.js"
+  import { isEncodable } from "https://unpkg.com/ja-char-check@0.8.0/dist/index.js"
 
   console.log(isEncodable("髙橋", "cp932")) // true
 &lt;/script&gt;</code></pre>

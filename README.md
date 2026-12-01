@@ -8,14 +8,14 @@
 
 公開版は `npm install ja-char-check` で導入できます。このリポジトリの未公開版を試す場合は、`npm ci`、`npm run build`、`npm pack` を実行し、利用側のプロジェクトで生成された `.tgz` をインストールしてください。
 
-ブラウザで直接読み込む場合は、0.7.0のnpm公開後に `https://unpkg.com/ja-char-check@0.7.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.7.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
+ブラウザで直接読み込む場合は、0.8.0のnpm公開後に `https://unpkg.com/ja-char-check@0.8.0/dist/index.js` または `https://cdn.jsdelivr.net/npm/ja-char-check@0.8.0/dist/index.js` を、`type="module"` のスクリプトからインポートできます。URLのバージョンは利用する公開版に合わせてください。
 
 ## 使い方
 
 ```ts
 import {
   checkByteLimit, checkCharacters, findUnsupportedChars, formatByteField, formatByteRecord,
-  getByteLength, isEncodable, padToByteLength, truncateByBytes,
+  getByteLength, isEncodable, padToByteLength, parseByteRecord, truncateByBytes,
 } from "ja-char-check"
 
 isEncodable("髙橋", "shift_jis") // false
@@ -74,6 +74,16 @@ const record = formatByteRecord([
 ], "cp932")
 
 if (record.status === "formatted") console.log(record.value) // "A漢 0042"
+```
+
+`parseByteRecord` は、デコード済みの固定長レコードを指定のバイト幅で分割します。幅と文字境界を確認し、埋めに使った空白やゼロを保持します。 [固定長レコードの読み取り仕様](docs/api.md#固定長レコードを読み取る)
+
+```ts
+const parsed = parseByteRecord("A漢 0042", [
+  { name: "氏名", targetBytes: 4 }, { name: "番号", targetBytes: 4 },
+], "cp932")
+
+if (parsed.status === "parsed") console.log(parsed.fields.map(({ value }) => value)) // ["A漢 ", "0042"]
 ```
 
 ## 置換候補を表示して承認する

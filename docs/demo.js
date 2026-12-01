@@ -1,6 +1,6 @@
 import {
   applyReplacements, CharacterEncodingError, checkByteLimit, checkCharacters, countGraphemeClusters,
-  formatByteField, formatByteRecord, getByteLength, getCharacterCounts, isEncodable, suggestReplacements,
+  formatByteField, formatByteRecord, getByteLength, getCharacterCounts, isEncodable, parseByteRecord, suggestReplacements,
 } from "./lib/index.js"
 
 const input = document.querySelector("#input")
@@ -32,6 +32,14 @@ const recordInputs = [
   { name: "番号", input: document.querySelector("#record-number"),
     truncation: document.querySelector("#record-number-truncation"), padding: { side: "start", fill: "0" } },
 ]
+const parseDemo = document.querySelector("#parse-demo")
+const parseValue = document.querySelector("#parse-value")
+const parseRows = document.querySelector("#parse-fields")
+const parseNote = document.querySelector("#parse-note")
+const parseWidths = [
+  { name: "氏名", input: document.querySelector("#parse-name-width") },
+  { name: "番号", input: document.querySelector("#parse-number-width") },
+]
 
 const examples = {
   legacy: "髙橋・﨑田・𠮷野\n① Ⅰ 〜 ～ ¥ \\ ｶﾞ",
@@ -59,13 +67,17 @@ function byteEncodingLabel(encoding) {
   return encoding === "shift_jis" ? "Shift_JIS" : encoding.toUpperCase()
 }
 
-function describeByteIssue({ utf16Index, character, codePoint, encoding, reason }) {
+function describeCharacter(character, codePoint) {
   const code = codeLabel(codePoint)
+  return /[\p{C}\p{Z}]/u.test(character) ? code : `「${character}」（${code}）`
+}
+
+function describeByteIssue({ utf16Index, character, codePoint, encoding, reason }) {
   if (reason === "unsupported_character") {
-    const label = /[\p{C}\p{Z}]/u.test(character) ? code : `「${character}」（${code}）`
+    const label = describeCharacter(character, codePoint)
     return `UTF-16位置 ${utf16Index} の${label}が${byteEncodingLabel(encoding)}で表現できません。`
   }
-  return `UTF-16位置 ${utf16Index} の ${code} が${reasons[reason]}のため計算できません。`
+  return `UTF-16位置 ${utf16Index} の ${codeLabel(codePoint)} が${reasons[reason]}のため計算できません。`
 }
 
 function describeFieldOverflow({ inputByteLength, targetBytes }) {
@@ -158,6 +170,16 @@ function renderBytes(value, encoding) {
   prefixNote.textContent = `${result.byteLength} / ${limit} バイト（${label}）`
 }
 
+function appendRecordRow(fragment, { name, targetBytes, byteOffset }) {
+  const row = fragment.appendChild(document.createElement("tr"))
+  const title = row.appendChild(document.createElement("th"))
+  title.scope = "row"
+  title.textContent = name
+  row.insertCell().textContent = targetBytes
+  row.insertCell().textContent = byteOffset
+  return row.insertCell()
+}
+
 function renderByteRecord(encoding) {
   const membershipOnly = encoding === "unicode" || encoding === "jis-x-0208"
   for (const { input, truncation } of recordInputs) {
@@ -186,14 +208,9 @@ function renderByteRecord(encoding) {
   }
 
   const fragment = document.createDocumentFragment()
-  for (const { name, targetBytes, byteOffset, result } of record.fields) {
-    const row = fragment.appendChild(document.createElement("tr"))
-    const title = row.appendChild(document.createElement("th"))
-    title.scope = "row"
-    title.textContent = name
-    row.insertCell().textContent = targetBytes
-    row.insertCell().textContent = byteOffset
-    const output = row.insertCell()
+  for (const field of record.fields) {
+    const output = appendRecordRow(fragment, field)
+    const { result } = field
     if (result.status === "encoding_error") {
       output.textContent = describeByteIssue(result.issue)
     } else if (result.status === "overflow") {
@@ -211,6 +228,51 @@ function renderByteRecord(encoding) {
   recordValue.value = record.value
   recordNote.textContent = record.status === "truncated"
     ? `${record.byteLength} バイト（切り詰めあり）` : `${record.byteLength} バイト`
+}
+
+function renderParsedRecord(encoding) {
+  const membershipOnly = encoding === "unicode" || encoding === "jis-x-0208"
+  parseValue.disabled = membershipOnly
+  for (const { input } of parseWidths) input.disabled = membershipOnly
+  parseRows.replaceChildren()
+  if (membershipOnly) {
+    parseNote.textContent = "レコードの読み取りにはUTF-8、Shift_JIS、CP932のいずれかを選択してください。"
+    return
+  }
+
+  const fields = parseWidths.map(({ name, input }) => ({ name, targetBytes: input.valueAsNumber }))
+  const totalBytes = fields.reduce((total, { targetBytes }) => total + targetBytes, 0)
+  if (fields.some(({ targetBytes }) => !Number.isSafeInteger(targetBytes) || targetBytes < 0) ||
+      !Number.isSafeInteger(totalBytes)) {
+    parseNote.textContent = "各項目の幅に0以上の整数を指定し、合計を安全な整数の範囲に収めてください。"
+    return
+  }
+
+  const result = parseByteRecord(parseValue.value, fields, encoding)
+  if (result.status === "encoding_error") {
+    parseNote.textContent = describeByteIssue(result.issue)
+    return
+  }
+  if (result.status === "length_mismatch") {
+    const difference = result.byteLength - result.targetBytes
+    const detail = difference > 0 ? `${difference} バイト超過` : `${-difference} バイト不足`
+    parseNote.textContent = `入力は ${result.byteLength} バイト、指定幅は ${result.targetBytes} バイトです（${detail}）。`
+    return
+  }
+  if (result.status === "split_character") {
+    const { character, codePoint } = result.position
+    const fieldName = fields[result.fieldIndex].name
+    parseNote.textContent = `${fieldName}の終了位置（${result.byteOffset} バイト）が${describeCharacter(character, codePoint)}の途中です。文字は位置 ${result.characterByteOffset} から ${result.characterByteLength} バイトです。`
+    return
+  }
+
+  const fragment = document.createDocumentFragment()
+  for (const field of result.fields) {
+    const output = appendRecordRow(fragment, field)
+    output.appendChild(document.createElement("code")).textContent = field.value
+  }
+  parseRows.replaceChildren(fragment)
+  parseNote.textContent = `${result.byteLength} バイト · ${result.fields.length} 項目`
 }
 
 function renderFindings(result, value, encoding) {
@@ -302,12 +364,14 @@ function render() {
   renderBytes(value, encoding)
   renderFindings(result, value, encoding)
   renderByteRecord(encoding)
+  renderParsedRecord(encoding)
 }
 
 form.addEventListener("input", render)
 form.addEventListener("submit", (event) => event.preventDefault())
 byteField.addEventListener("input", render)
 recordDemo.addEventListener("input", () => renderByteRecord(encodingControl.value))
+parseDemo.addEventListener("input", () => renderParsedRecord(encodingControl.value))
 for (const button of document.querySelectorAll("[data-sample]")) {
   button.addEventListener("click", () => {
     input.value = examples[button.dataset.sample]

@@ -72,6 +72,7 @@ checkCharacters("A\t", { encoding: "cp932", reportCategories: [], rejectCategori
 | `padToByteLength(value, targetBytes, encoding, options?)` | 指定のバイト幅まで埋めた文字列。`options` の型は `PadOptions`。 |
 | `formatByteField(value, targetBytes, encoding, options?)` | `FormatByteFieldResult`。入力全体を検証し、指定幅への整形結果、幅超過、変換不可箇所のいずれかを返す。 |
 | `formatByteRecord(fields, encoding)` | `FormatByteRecordResult`。各項目の開始バイト位置と整形結果を返す。全項目が指定幅に揃うと連結したレコード文字列も返す。 |
+| `parseByteRecord(value, fields, encoding)` | `ParseByteRecordResult`。デコード済みの固定長レコードを分割し、項目値または変換不可・幅不一致・文字境界の診断を返す。 |
 
 `getByteLength` と、既定の `validation: "all"` での `truncateByBytes` は入力全体を検証します。切り捨てる範囲の文字も含め、最初の変換不可位置は `CharacterEncodingError.issue` で確認できます。
 
@@ -181,6 +182,32 @@ const record = formatByteRecord([
 
 if (record.status === "formatted") console.log(record.value, record.byteLength) // "A漢 0042", 8
 console.log(record.fields[1].byteOffset) // 4
+```
+
+### 固定長レコードを読み取る
+
+`parseByteRecord` はデコード済みの1レコード分の文字列を受け取ります。`fields` には `ParseByteRecordField` の配列を渡し、各項目の `name` と `targetBytes` を指定します。配列順に文字列を分割し、空白、ゼロ、改行を含め、入力に含まれる文字を保持します。無効な文字コードや幅、合計幅が安全な整数の範囲を超える場合は `RangeError` が発生します。
+
+| `ParseByteRecordResult.status` | フィールド |
+| --- | --- |
+| `parsed` | 全体の `byteLength` と、項目ごとの `fields`。各 `ParsedByteRecordField` は `name`、`targetBytes`、`fieldIndex`、開始位置 `byteOffset`、項目文字列 `value` を持つ。 |
+| `length_mismatch` | 実際の `byteLength` と、指定幅の合計 `targetBytes`。 |
+| `split_character` | 文字の途中に入った項目の `fieldIndex` と終了位置 `byteOffset`、文字の開始位置 `characterByteOffset` と幅 `characterByteLength`、元レコード上の `CharacterPosition` を含む `position`。 |
+| `encoding_error` | 最初の変換不可箇所を示す `EncodingIssue` を `issue` に格納。 |
+
+位置はすべて0始まりです。入力全体の変換可否を先に確認し、次に合計幅を比較します。幅が一致した場合は、最初に文字の途中に入った項目境界を報告します。項目境界がコードポイントの切れ目なら、書記素クラスタ内でも分割できます。幅0の項目は空文字列で、後続項目の開始位置は進みません。空入力と空の項目配列は0バイトの `parsed` になります。
+
+```ts
+import { parseByteRecord } from "ja-char-check"
+
+const result = parseByteRecord("A漢 0042", [
+  { name: "氏名", targetBytes: 4 }, { name: "番号", targetBytes: 4 },
+], "cp932")
+
+if (result.status === "parsed") {
+  console.log(result.fields.map(({ value }) => value)) // ["A漢 ", "0042"]
+  console.log(result.fields[1].byteOffset) // 4
+}
 ```
 
 ## 置換支援
